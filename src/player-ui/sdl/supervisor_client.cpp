@@ -490,8 +490,11 @@ namespace player
         command("deep_standby", "deepStandby", {{"seconds_to_wakeup", static_cast<long long>(wake_up.count())}});
     }
 
+    /// Only master volume and brightness go to the supervisor: a changed name or index alone sends nothing
     void SupervisorClient::deviceSettings(const garlic::core::DeviceSettings &settings)
     {
+        if (settings.volume == device.volume && settings.brightness == device.brightness)
+            return;
         device = settings;
         if (answered)
             sendDeviceSettings();

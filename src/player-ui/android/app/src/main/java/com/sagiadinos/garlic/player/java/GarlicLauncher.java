@@ -22,11 +22,20 @@ import android.content.Context;
 import android.content.Intent;
 import android.database.Cursor;
 import android.net.Uri;
+import android.os.Bundle;
 import android.util.Log;
+
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
  * garlic-launcher 1.x: commands as broadcasts, device information from its ContentProvider. The broadcasts give no
- * answer. The launcher is frozen at 1.x; the names of actions and extras must stay as they are.
+ * answer. The names of actions and extras must stay as they are.
+ *
+ * Brightness, player name and content URL of the configuration go back to the launcher, one value at a time like to
+ * the Philips firmware: as a configuration.xml with only that prop, over call("apply_config") of the SettingsProvider.
+ * The launcher stores name and URL (its URL wins at the next start) and sets the brightness; it applies only the props
+ * the XML has. The master volume the player sets itself. A launcher without call() answers nothing: only logged.
  *
  * Unlike the legacy player the broadcasts name the package of the launcher: its CommandReceiver and
  * InstallAppReceiver are declared in its manifest, and Android 8+ does not deliver implicit broadcasts to them.
@@ -43,7 +52,10 @@ public class GarlicLauncher implements LauncherInterface
     private static final String RECEIVER      = PACKAGE_NAME + ".receiver.";
 
     private final Context context;
+    private final ExecutorService provider_calls = Executors.newSingleThreadExecutor(); // in order, not in the UI thread
     private String content_url      = "";
+    private String player_name;           // the last one known; the launcher does not tell its own
+    private Integer brightness;           // the same
     private String uuid             = "";
     private String launcher_version = "";
     private volatile Integer temperature;
@@ -248,9 +260,68 @@ public class GarlicLauncher implements LauncherInterface
         sendCommand(intent);
     }
 
-    /// launcher 1.x has no command for it: it stores the brightness of a config.xml, but never applies it
     @Override
-    public void setBrightness(int percent) {}
+    public void setBrightness(int percent)
+    {
+        if (brightness != null && brightness == percent)
+            return;
+        brightness = percent;
+        applyConfig("display.brightness", String.valueOf(percent));
+    }
+
+    /**
+     * The first name after the start is only taken note of: it may be the default of the core (from the uuid), which
+     * must not overwrite a name set in the launcher. Only a configuration that changes it goes to the launcher.
+     */
+    @Override
+    public void setPlayerName(String name)
+    {
+        boolean first = player_name == null;
+        if (name.isEmpty() || name.equals(player_name))
+            return;
+        player_name = name;
+        if (!first)
+            applyConfig("info.playerName", name);
+    }
+
+    /// The URL the launcher gave at the start is not sent back
+    @Override
+    public void setContentUrl(String url)
+    {
+        if (url.isEmpty() || url.equals(content_url))
+            return;
+        content_url = url;
+        applyConfig("content.serverUrl", url);
+    }
+
+    /// A configuration.xml with only this prop to the SettingsProvider, in the thread of the provider calls
+    private void applyConfig(String name, String value)
+    {
+        String xml = "<configuration xmlns=\"http://schemas.adfotain.org/config-1.0\"><userPref><prop name=\"" + name
+                     + "\" value=\"" + escape(value) + "\"/></userPref></configuration>";
+        provider_calls.execute(() -> {
+            Uri uri = Uri.parse("content://" + PROVIDER_NAME);
+            try
+            {
+                Bundle answer = context.getContentResolver().call(uri, "apply_config", xml, null);
+                String result = answer != null ? answer.getString("result") : null;
+                if ("accepted".equals(result))
+                    Log.i(TAG, "SettingsProvider: " + name + " = " + value);
+                else
+                    Log.w(TAG, "SettingsProvider: " + name + " not taken: " + result);
+            }
+            catch (RuntimeException e) // no provider, no permission, an older launcher without apply_config
+            {
+                Log.w(TAG, "SettingsProvider: " + name + " not sent: " + e.getMessage());
+            }
+        });
+    }
+
+    /// For an attribute value
+    private static String escape(String text)
+    {
+        return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;");
+    }
 
     private Intent command(String name)
     {

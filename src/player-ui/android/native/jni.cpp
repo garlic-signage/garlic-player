@@ -250,7 +250,9 @@ namespace
                         {
                             return json{{"type", "deviceSettings"},
                                         {"volume", e.volume ? json(*e.volume) : json(nullptr)},
-                                        {"brightness", e.brightness ? json(*e.brightness) : json(nullptr)}};
+                                        {"brightness", e.brightness ? json(*e.brightness) : json(nullptr)},
+                                        {"playerName", e.player_name},
+                                        {"indexUri", e.index_uri}};
                         },
                         [](const Downloads &e)
                         {

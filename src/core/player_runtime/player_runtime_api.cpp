@@ -649,10 +649,11 @@ namespace garlic::core
         }
     }
 
-    /// A DeviceSettings event when master volume or brightness differ from the last ones announced.
+    /// A DeviceSettings event when one of them differs from the last ones announced.
     void PlayerRuntimeApi::announceDeviceSettings()
     {
-        DeviceSettings now{percent(config.value("audio/volume")), percent(config.value("display/brightness"))};
+        DeviceSettings now{percent(config.value("audio/volume")), percent(config.value("display/brightness")),
+                           config.playerName(), config.indexUri()};
         if (now == device_settings)
             return;
         device_settings = now;

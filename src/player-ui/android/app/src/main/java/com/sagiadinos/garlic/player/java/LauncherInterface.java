@@ -83,4 +83,10 @@ public interface LauncherInterface
 
     /// Brightness of the configuration, 0…100 (the master volume the player sets itself)
     void setBrightness(int percent);
+
+    /// Player name of the configuration, "" if not set; at the start and whenever a configuration changes it
+    void setPlayerName(String name);
+
+    /// Content URL of the configuration, "" if not set; the same. The garlic-launcher gives it at the next start.
+    void setContentUrl(String url);
 }

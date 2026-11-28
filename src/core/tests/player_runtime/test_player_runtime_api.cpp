@@ -162,8 +162,9 @@ namespace
             else if (const auto *shot = std::get_if<Screenshot>(&event))
                 log.push_back("screenshot " + shot->path);
             else if (const auto *device = std::get_if<DeviceSettings>(&event))
-                log.push_back("device " + (device->volume ? std::to_string(*device->volume) : std::string("-")) + " " +
-                              (device->brightness ? std::to_string(*device->brightness) : std::string("-")));
+                devices.push_back((device->volume ? std::to_string(*device->volume) : std::string("-")) + " " +
+                                  (device->brightness ? std::to_string(*device->brightness) : std::string("-")) + " " +
+                                  device->player_name + " " + device->index_uri);
             else if (const auto *clear = std::get_if<tasks::ClearCaches>(&event))
                 log.push_back(std::string("clear ") + (clear->player ? "player" : "") + (clear->web ? " web" : ""));
             else if (const auto *loading = std::get_if<Downloads>(&event))
@@ -171,6 +172,7 @@ namespace
         }
 
         std::vector<std::string> downloads; // the Downloads events, "done/total"
+        std::vector<std::string> devices;   // the DeviceSettings events, "volume brightness name index"
 
         std::string seen() const
         {
@@ -1339,27 +1341,34 @@ TEST_CASE("launcher of the frontend: behind the version in the user agent, not i
     CHECK(f.runtime->configuration().userAgent().find("/2.0.0.997Lphilips-FB01.09 (MODEL:Garlic)") != std::string::npos);
 }
 
-TEST_CASE("DeviceSettings: master volume and brightness at the start and when a configuration changes them")
+TEST_CASE("DeviceSettings: master volume, brightness, name and index at the start and when a configuration changes them")
 {
-    Fixture f("[httpd]\nenabled=false\n\n[audio]\nvolume=80%\n\n[display]\nbrightness=50\n");
+    Fixture f("[General]\nplayer_name=Hall\n\n[httpd]\nenabled=false\n\n[audio]\nvolume=80%\n\n[display]\nbrightness=50\n");
     REQUIRE(f.runtime->start().has_value());
     f.run(1s);
-    CHECK(f.seen() == "device 80 50");
+    CHECK(f.devices == std::vector<std::string>{"80 50 Hall http://hub/index.smil"});
 
-    f.log.clear();
+    f.devices.clear();
     f.write("usb/same.xml", R"(<configuration><prop name="volume" value="80"/></configuration>)");
     REQUIRE(f.runtime->applyConfigurationFile("usb/same.xml"));
     f.run(1s);
-    CHECK(f.seen().find("device") == std::string::npos); // unchanged: nothing announced
+    CHECK(f.devices.empty()); // unchanged: nothing announced
 
     f.write("usb/new.xml", R"(<configuration><prop name="audio.soundlevel" value=" 140 % "/>
         <prop name="display.brightness" value="bright"/></configuration>)");
     REQUIRE(f.runtime->applyConfigurationFile("usb/new.xml"));
     f.run(1s);
-    CHECK(f.seen().find("device 100 -") != std::string::npos); // clamped, no number
+    CHECK(f.devices == std::vector<std::string>{"100 - Hall http://hub/index.smil"}); // clamped, no number
+
+    f.devices.clear();
+    f.write("usb/identity.xml", R"(<configuration><prop name="info.playerName" value="Lobby"/>
+        <prop name="content.serverUrl" value="http://hub/other.smil"/></configuration>)");
+    REQUIRE(f.runtime->applyConfigurationFile("usb/identity.xml"));
+    f.run(1s);
+    CHECK(f.devices == std::vector<std::string>{"100 - Lobby http://hub/other.smil"});
 }
 
-TEST_CASE("DeviceSettings: nothing without master volume and brightness")
+TEST_CASE("DeviceSettings: without master volume and brightness only name and index")
 {
     Fixture f;
     f.serve("http://hub/index.smil", indexText(R"x(<img xml:id="a" src="img/a.jpg" dur="10s"/>)x", 60, R"x(<meta name="title" content="first"/>)x"),
@@ -1368,4 +1377,7 @@ TEST_CASE("DeviceSettings: nothing without master volume and brightness")
     REQUIRE(f.runtime->start().has_value());
     f.run(1s);
     CHECK(f.seen() == "layout first | start a");
+    REQUIRE(f.devices.size() == 1);
+    CHECK(f.devices[0].starts_with("- - "));
+    CHECK(f.devices[0].ends_with(" http://hub/index.smil"));
 }

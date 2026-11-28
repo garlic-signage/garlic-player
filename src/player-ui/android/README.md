@@ -99,21 +99,30 @@ Like the legacy player, with its Java classes:
 - **User agent**: name and version of the launcher behind the version, `garlic-android/2.0.0.997Lphilips-FB01.09` or
   `…Lgarlic-<version>`, as the legacy player; garlic-hub reads the build number before the `L`. Only in the user agent,
   not in the version of the player (firmware update, REST API).
-- **Master volume and brightness** (`deviceSettings`, `audio/volume` and `display/brightness` of the configuration,
-  at the start and when a configuration changes them; neither in the legacy player):
+- **Master volume, brightness, name and content URL** (`deviceSettings`, `audio/volume`, `display/brightness`,
+  `player_name` and `index_uri` of the configuration, at the start and when a configuration changes them; volume and
+  brightness not in the legacy player):
   - volume: the player itself, on every device, with or without launcher (`GarlicActivity.setMasterVolume()`): the
     media volume of the system (`AudioManager.setStreamVolume(STREAM_MUSIC)`), no permission needed. Videos, audios
     and web pages play on it, the `soundLevel` of a medium is a factor below it (master 50 % × 80 % = 40 %), web
     pages have none. Devices with a fixed volume (`isVolumeFixed()`, often HDMI boxes) ignore it. On Philips the
     volume of the display itself (menu, SICP `0x44`) stays as it is and limits what Android gives.
-  - brightness: only on Philips, as Smart Power of SICP (`0xDD`, chapter 7.2; `PhilipsLauncher.setBrightness()`), a
+  - brightness on the garlic-launcher: to its SettingsProvider (`GarlicLauncher.setBrightness()`), see name and
+    content URL below.
+  - brightness on Philips: as Smart Power of SICP (`0xDD`, chapter 7.2; `PhilipsLauncher.setBrightness()`), a
     power saving that dims the backlight in levels: below 33 % High (the darkest), below 66 % Medium, else Off (Low is
     the same as Off, says the document). Coarse: on the BDL4550D High is only a little darker (tested by hand,
     2026-11-23). Only documented interfaces: the video parameters of SICP (`0x32`/`0x33`, chapter 5.1) answer "not
     available" for an installed apk, as the document says for QL3, and SICP has no backlight level. Not used: the
     backlight of the MStar firmware (`ITvPicture.setBacklight`, 0 clearly darker than 100) is not documented. The
     brightness of Android (`screen_brightness`, also `screenBrightness` of a window) does not reach the panel there.
-    Launcher 1.x has no command for it.
+  - name and content URL: only to the garlic-launcher, whose content URL wins at the next start; otherwise a URL of
+    the CMS would be lost with the next restart. Each value on its own, like to Philips: a configuration.xml with only
+    that prop over `call("apply_config")` of the SettingsProvider, in a thread; the launcher applies only the props
+    the XML has. Not sent: the master volume, the URL the launcher gave at the start and the first name after the
+    start (it may be the default of the core from the uuid and would overwrite a name set in the launcher). A
+    launcher without `apply_config` or with another signature: only logged. Philips: nothing, its URL is only a
+    default and the firmware has no name.
 - **Deep standby on Philips** (`standby_mode` `deep`, the legacy player did nothing): the display is really off, not
   only dark, and the player sleeps with it; it cannot send anything until the display wakes itself. So
   `PhilipsLauncher.activateDeepStandBy()` first programs the wake time, checks it, then switches off (SICP document

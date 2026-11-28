@@ -388,8 +388,12 @@ public class GarlicActivity extends Activity implements Media.Reports
             case "deviceSettings":
                 if (!event.isNull("volume"))
                     setMasterVolume(event.getInt("volume"));
-                if (!event.isNull("brightness") && launcher != null)
+                if (launcher == null)
+                    break;
+                if (!event.isNull("brightness"))
                     launcher.setBrightness(event.getInt("brightness"));
+                launcher.setPlayerName(event.optString("playerName"));
+                launcher.setContentUrl(event.optString("indexUri"));
                 break;
             default: break;
         }

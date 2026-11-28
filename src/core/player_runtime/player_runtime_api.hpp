@@ -103,13 +103,16 @@ namespace garlic::core
 
     /**
      * Master volume and brightness of the configuration (audio/volume, display/brightness), 0…100; nullopt: not set
-     * or no number. At the start and whenever a configuration changes them. The player applies neither, the frontend
-     * passes them to the supervisor (setVolume, setBrightness).
+     * or no number. Player name and content URL (player_name, index_uri), "" if not set. At the start and whenever a
+     * configuration changes one of them. The player applies none, the frontend passes them to the supervisor
+     * (setVolume, setBrightness; Android: name and content URL to the garlic-launcher, which gives the URL at the start).
      */
     struct DeviceSettings
     {
         std::optional<int> volume;
         std::optional<int> brightness;
+        std::string        player_name;
+        std::string        index_uri;
 
         bool operator==(const DeviceSettings &) const = default;
     };

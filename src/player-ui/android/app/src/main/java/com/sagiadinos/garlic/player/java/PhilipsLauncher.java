@@ -252,6 +252,14 @@ public class PhilipsLauncher implements LauncherInterface
         sicp.execute(() -> set(SICPDef.getSICPCommand(SICPCommand.SICP_COMMAND_SET_BACKLIGHT_ENABLE)));
     }
 
+    /// The firmware has no player name
+    @Override
+    public void setPlayerName(String name) {}
+
+    /// Its content URL is only a default of a new player, the ini of the player decides
+    @Override
+    public void setContentUrl(String url) {}
+
     /**
      * SICP has no brightness for the player: the video parameters (0x32, chapter 5.1) do not work for an installed apk,
      * the firmware answers "not available". What it has is Smart Power (0xDD, chapter 7.2), a power saving that dims
