@@ -198,7 +198,11 @@ namespace garlic::core
         rest_api::RestActions actions;
         actions.notify        = [this](std::string_view name) { notify(name); };
         actions.reboot        = [this](std::string task_id) { reboot(task_id); };
-        actions.reloadIndex   = [this] { index->start(); };
+        actions.reloadIndex   = [this]
+        {
+            announceDeviceSettings(); // a new index URI
+            index->start();
+        };
         actions.playTemporary = [this](std::string uri) { index->startTemporary(std::move(uri)); };
         actions.screenshot    = [this](std::string path) { events.emplace_back(Screenshot{std::move(path)}); };
         // IAdea: OBJECT_REMOVED for a file removed on purpose, LRU_OBJECT_REMOVED is the cleanup of CacheSpace
@@ -396,6 +400,7 @@ namespace garlic::core
         config.setValue("httpd/port", std::to_string(next.httpd_port));
         if (queue)
             queue->setUserAgent(config.userAgent()); // the reports read it at every upload
+        announceDeviceSettings(); // name and index URI to the supervisor
         if (index)
             index->start();
         return {};

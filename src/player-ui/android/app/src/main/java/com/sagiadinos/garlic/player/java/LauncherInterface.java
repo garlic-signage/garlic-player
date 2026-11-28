@@ -29,7 +29,11 @@ public interface LauncherInterface
     /// Asks for uuid, content URL and version; the answers may come later (Philips: over the SICP socket).
     void fetchDeviceInformation();
 
+    /// The player keeps its own settings: content URL and name of the launcher only for a new player, see
+    /// GarlicActivity.takeLauncherDefaults(); "" if the launcher has none
     String getContentUrlFromLauncher();
+
+    String getPlayerNameFromLauncher();
 
     String getUUIDFromLauncher();
 
@@ -84,9 +88,9 @@ public interface LauncherInterface
     /// Brightness of the configuration, 0…100 (the master volume the player sets itself)
     void setBrightness(int percent);
 
-    /// Player name of the configuration, "" if not set; at the start and whenever a configuration changes it
+    /// Player name of the player, "" if not set; at the start and whenever it changes (configuration, settings, REST)
     void setPlayerName(String name);
 
-    /// Content URL of the configuration, "" if not set; the same. The garlic-launcher gives it at the next start.
+    /// Content URL of the player, "" if not set; the same. The garlic-launcher keeps both for a new player.
     void setContentUrl(String url);
 }

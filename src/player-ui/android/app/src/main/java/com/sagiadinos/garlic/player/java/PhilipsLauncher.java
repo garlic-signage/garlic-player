@@ -162,6 +162,12 @@ public class PhilipsLauncher implements LauncherInterface
     }
 
     @Override
+    public String getPlayerNameFromLauncher()
+    {
+        return ""; // the firmware has no player name
+    }
+
+    @Override
     public String getUUIDFromLauncher()
     {
         String serial = serial_number.trim();
@@ -256,7 +262,7 @@ public class PhilipsLauncher implements LauncherInterface
     @Override
     public void setPlayerName(String name) {}
 
-    /// Its content URL is only a default of a new player, the ini of the player decides
+    /// The firmware keeps no content URL
     @Override
     public void setContentUrl(String url) {}
 

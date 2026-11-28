@@ -32,10 +32,11 @@ import java.util.concurrent.Executors;
  * garlic-launcher 1.x: commands as broadcasts, device information from its ContentProvider. The broadcasts give no
  * answer. The names of actions and extras must stay as they are.
  *
- * Brightness, player name and content URL of the configuration go back to the launcher, one value at a time like to
- * the Philips firmware: as a configuration.xml with only that prop, over call("apply_config") of the SettingsProvider.
- * The launcher stores name and URL (its URL wins at the next start) and sets the brightness; it applies only the props
- * the XML has. The master volume the player sets itself. A launcher without call() answers nothing: only logged.
+ * The player keeps its own settings; the launcher keeps a copy of name and content URL for a new player (after a new
+ * installation or deleted app data), see GarlicActivity.takeLauncherDefaults(). Brightness, name and content URL go to
+ * the launcher one value at a time like to the Philips firmware: as a configuration.xml with only that prop, over
+ * call("apply_config") of the SettingsProvider; the launcher applies only the props the XML has. Only what differs
+ * from the launcher. The master volume the player sets itself. A launcher without apply_config: only logged.
  *
  * Unlike the legacy player the broadcasts name the package of the launcher: its CommandReceiver and
  * InstallAppReceiver are declared in its manifest, and Android 8+ does not deliver implicit broadcasts to them.
@@ -53,9 +54,9 @@ public class GarlicLauncher implements LauncherInterface
 
     private final Context context;
     private final ExecutorService provider_calls = Executors.newSingleThreadExecutor(); // in order, not in the UI thread
-    private String content_url      = "";
-    private String player_name;           // the last one known; the launcher does not tell its own
-    private Integer brightness;           // the same
+    private String content_url      = ""; // of the launcher, then the last one sent
+    private String player_name      = ""; // the same; launcher 1.x has none
+    private Integer brightness;           // the last one sent
     private String uuid             = "";
     private String launcher_version = "";
     private volatile Integer temperature;
@@ -80,6 +81,7 @@ public class GarlicLauncher implements LauncherInterface
     public void fetchDeviceInformation()
     {
         content_url      = askProvider("smil_content_url");
+        player_name      = askProvider("player_name");
         uuid             = askProvider("uuid");
         launcher_version = askProvider("launcher_version");
     }
@@ -88,6 +90,12 @@ public class GarlicLauncher implements LauncherInterface
     public String getContentUrlFromLauncher()
     {
         return content_url;
+    }
+
+    @Override
+    public String getPlayerNameFromLauncher()
+    {
+        return player_name;
     }
 
     @Override
@@ -269,22 +277,15 @@ public class GarlicLauncher implements LauncherInterface
         applyConfig("display.brightness", String.valueOf(percent));
     }
 
-    /**
-     * The first name after the start is only taken note of: it may be the default of the core (from the uuid), which
-     * must not overwrite a name set in the launcher. Only a configuration that changes it goes to the launcher.
-     */
     @Override
     public void setPlayerName(String name)
     {
-        boolean first = player_name == null;
         if (name.isEmpty() || name.equals(player_name))
             return;
         player_name = name;
-        if (!first)
-            applyConfig("info.playerName", name);
+        applyConfig("info.playerName", name);
     }
 
-    /// The URL the launcher gave at the start is not sent back
     @Override
     public void setContentUrl(String url)
     {

@@ -1368,6 +1368,26 @@ TEST_CASE("DeviceSettings: master volume, brightness, name and index at the star
     CHECK(f.devices == std::vector<std::string>{"100 - Lobby http://hub/other.smil"});
 }
 
+TEST_CASE("DeviceSettings: the settings change name and index")
+{
+    Fixture f("[General]\nplayer_name=Hall\n\n[httpd]\nenabled=false\n");
+    REQUIRE(f.runtime->start().has_value());
+    f.run(1s);
+    f.devices.clear();
+
+    PlayerSettings next = f.runtime->playerSettings();
+    next.player_name    = "Lobby";
+    next.index_uri      = "http://hub/other.smil";
+    REQUIRE(f.runtime->changePlayerSettings(next).has_value());
+    f.run(1s);
+    CHECK(f.devices == std::vector<std::string>{"- - Lobby http://hub/other.smil"});
+
+    f.devices.clear();
+    REQUIRE(f.runtime->changePlayerSettings(next).has_value());
+    f.run(1s);
+    CHECK(f.devices.empty()); // unchanged: nothing announced
+}
+
 TEST_CASE("DeviceSettings: without master volume and brightness only name and index")
 {
     Fixture f;

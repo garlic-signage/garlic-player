@@ -341,7 +341,7 @@ extern "C"
         return JNI_VERSION_1_6;
     }
 
-    /// paths: ini, cache, logs; index may be empty (the one of the ini), the content URL of the garlic-launcher wins;
+    /// paths: ini, cache, logs; index may be empty (the one of the ini), it wins over the ini;
     /// uuid of the launcher, taken only if the ini has none; launcher: "philips-FB01.09" for the user agent, empty
     /// without one; caBundle: PEM file of the system CAs; supervised: with a launcher, which restarts and installs
     JNIEXPORT jlong JNICALL Java_com_sagiadinos_garlic_player_NativeCore_create(JNIEnv *env, jobject self,
@@ -500,9 +500,11 @@ extern "C"
 
     JNIEXPORT jstring JNICALL Java_com_sagiadinos_garlic_player_NativeCore_settings(JNIEnv *env, jclass, jlong handle)
     {
-        PlayerSettings current =
-            ask<PlayerSettings>(bridge(handle)->core(), [](PlayerRuntimeApi &api) { return api.playerSettings(); });
-        json result{{"playerName", current.player_name},
+        auto [current, uuid] = ask<std::pair<PlayerSettings, std::string>>(
+            bridge(handle)->core(),
+            [](PlayerRuntimeApi &api) { return std::pair{api.playerSettings(), api.configuration().uuid()}; });
+        json result{{"uuid", uuid}, // only read: a name made from it is the default of a new player
+                    {"playerName", current.player_name},
                     {"indexUri", current.index_uri},
                     {"httpdEnabled", current.httpd_enabled},
                     {"httpdPort", current.httpd_port}};

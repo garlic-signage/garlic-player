@@ -177,7 +177,7 @@ a supervisor, and no setting exists twice.
 
 - **Supervisor with `configuration`** (the launcher): it is the way name and content URL come in, by
   `applyConfiguration`. The settings dialog of the player shows them but does not change them. With launcher 1.x the
-  dialog does the same (`Player.identityLocked`).
+  dialog changes them; the launcher keeps a copy for a new player.
 - An `updateSettings` task of the hub changes name and content URL also with a supervisor: the hub stands above both.
 
 ## Lock
@@ -232,8 +232,9 @@ before the player starts.
   commands as the broadcasts of the tables above, with the package of the launcher set (its receivers are declared in
   its manifest, Android 8+ delivers no implicit broadcasts to those). No answers, no heartbeat, no `quit`, no lock.
   `ConfigReceiver` and `SmilIndexReceiver` bring configuration and index; the exit in the menu sends
-  `PlayerClosedReceiver`. The uuid is a start value as in protocol 1; the content URL wins at every start, as in the
-  legacy player.
+  `PlayerClosedReceiver`. uuid, content URL and name (`player_name`) are start values as in protocol 1. Brightness,
+  name and content URL go back with `call("apply_config")` of the provider, each as a configuration.xml with one
+  prop; the launcher keeps name and content URL for a new player.
 - **Philips**: `reboot` (`php.intent.action.REBOOT`), `install` (`php.intent.action.UPDATE_APK`), `screen` (SICP
   backlight over `127.0.0.1:5000`). uuid is model number and serial over SICP, the version the firmware build;
   `https://indexes.smil-control.com` only as default without an index. No deep standby, nobody watches the player.

@@ -71,9 +71,10 @@ import java.util.List;
  * system, all as views of one hierarchy, so they stack by z-index (video in a SurfaceView behind the window, which is transparent there). Operated like every player: ten fast touches or
  * one held for 10 s open the menu, Ctrl+S, Ctrl+D, Ctrl+Q with a keyboard, other keys are access keys.
  *
- * Launcher 1.x or the Philips firmware like the legacy player: uuid and content URL at the start, restarts and
- * installations of the core, the screen at adapi:blankScreen, the configuration and index the launcher sends, and
- * that the player ended on purpose.
+ * Launcher 1.x or the Philips firmware: uuid, content URL and name only for a new player (the player keeps its own
+ * settings), restarts and installations of the core, the screen at adapi:blankScreen, the configuration and index the
+ * launcher sends, and that the player ended on purpose. The garlic-launcher keeps name and content URL of the player
+ * for a new one (deviceSettings).
  */
 public class GarlicActivity extends Activity implements Media.Reports
 {
@@ -215,12 +216,6 @@ public class GarlicActivity extends Activity implements Media.Reports
         }, "launcher").start();
     }
 
-    /** The garlic-launcher gives name and content URL: the settings dialog shows them, but does not change them */
-    private boolean identityLocked()
-    {
-        return launcher instanceof GarlicLauncher;
-    }
-
     private void createCore(boolean storage)
     {
         if (core != null || isFinishing())
@@ -228,7 +223,7 @@ public class GarlicActivity extends Activity implements Media.Reports
         if (!storage)
             Log.w(TAG, "no permission for the shared storage: cache and logs inside the app");
         Paths  paths = new Paths(this, storage);
-        String index = "", uuid = "", fallback_index = "", launcher_agent = "";
+        String uuid = "", launcher_agent = "";
         NativeCore.Supervisor supervisor = null;
         if (launcher != null)
         {
@@ -252,12 +247,8 @@ public class GarlicActivity extends Activity implements Media.Reports
                     l.installSoftware(path);
                 }
             };
-            if (identityLocked())
-                index = l.getContentUrlFromLauncher(); // the content URL of the garlic-launcher wins
-            else
-                fallback_index = l.getContentUrlFromLauncher(); // Philips: only a default
         }
-        core = new NativeCore(paths.ini, paths.cache, paths.logs, index, uuid, launcher_agent, Paths.caBundle(this),
+        core = new NativeCore(paths.ini, paths.cache, paths.logs, "", uuid, launcher_agent, Paths.caBundle(this),
                               this::drain, supervisor);
         // before the start: the core takes them before its first round, in which a cached index sends the system report
         tellDisplayMode();
@@ -286,34 +277,58 @@ public class GarlicActivity extends Activity implements Media.Reports
         if (launcher != null && core.standbyMode().equals("deep")) // before the first blankScreen of drain()
             launcher.takeOverSchedule();
         drain();
-        // without an index the settings dialog comes first, Cancel ends the player (garlic-lib); not when the
-        // garlic-launcher gives the content URL: the player waits for its configuration
-        boolean without_index = indexOf(core.settings()).isEmpty();
-        if (without_index && !fallback_index.isEmpty())
-        {
-            try
-            {
-                JSONObject next = new JSONObject(core.settings());
-                next.put("indexUri", fallback_index);
-                without_index = core.changeSettings(next.toString()) != null;
-            }
-            catch (JSONException ignored)
-            {
-            }
-        }
-        if (without_index && !identityLocked())
-            Dialogs.settings(this, core, true, false, this::finish);
+        takeLauncherDefaults();
+        // without an index the settings dialog comes first, Cancel ends the player (garlic-lib)
+        if (settings().optString("indexUri").isEmpty())
+            Dialogs.settings(this, core, true, this::finish);
     }
 
-    private static String indexOf(String settings)
+    /**
+     * The player keeps its own settings. Of the launcher only for a new player: its content URL without one of the
+     * player, its name while the player has the one made from its uuid. Like the SDL player with a supervisor. After an
+     * update of launcher 1.x with player 1.x the ini already has the content URL of the launcher.
+     */
+    private void takeLauncherDefaults()
+    {
+        if (launcher == null)
+            return;
+        JSONObject next    = settings();
+        String     uuid    = next.optString("uuid");
+        String     url     = launcher.getContentUrlFromLauncher();
+        String     name    = launcher.getPlayerNameFromLauncher();
+        boolean    changed = false;
+        try
+        {
+            if (next.optString("indexUri").isEmpty() && !url.isEmpty())
+            {
+                next.put("indexUri", url);
+                changed = true;
+            }
+            if (!name.isEmpty() && next.optString("playerName").equals(uuid.substring(uuid.lastIndexOf('-') + 1)))
+            {
+                next.put("playerName", name);
+                changed = true;
+            }
+        }
+        catch (JSONException ignored)
+        {
+        }
+        if (!changed)
+            return;
+        String error = core.changeSettings(next.toString());
+        if (error != null)
+            Log.w(TAG, "defaults of the launcher not taken: " + error);
+    }
+
+    private JSONObject settings()
     {
         try
         {
-            return new JSONObject(settings).optString("indexUri");
+            return new JSONObject(core.settings());
         }
         catch (JSONException error)
         {
-            return "";
+            return new JSONObject();
         }
     }
 
@@ -884,7 +899,7 @@ public class GarlicActivity extends Activity implements Media.Reports
     private void openSettings()
     {
         if (core != null)
-            Dialogs.settings(this, core, false, identityLocked(), null);
+            Dialogs.settings(this, core, false, null);
     }
 
     private void openDebug()

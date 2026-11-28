@@ -88,9 +88,11 @@ Like the legacy player, with its Java classes:
 - **Found** at the start: the garlic-launcher 1.x (`com.sagiadinos.garlic.launcher`), else the Philips firmware
   (`com.tpv.app.tpvlauncher`), else none. Its device information is asked for up to 5 s in a thread (Philips answers
   over the SICP socket on 127.0.0.1:5000).
-- **uuid** of the launcher only for a new player, a stored one stays. **Content URL**: the one of the garlic-launcher
-  wins, settings dialog with name and content URL only shown, and without index no settings dialog (the player waits
-  for the configuration of the launcher); Philips: only a default without index.
+- **uuid, content URL and name** of the launcher only for a new player (`GarlicActivity.takeLauncherDefaults()`): the
+  uuid without one in the ini, the content URL without one of the player, the name while it is the one made from the
+  uuid (as the SDL player with a supervisor). The player keeps its own settings, the settings dialog changes them also
+  with a launcher. After an update of player 1.x the ini already has the content URL of the launcher (the legacy
+  player wrote it there at every start). Philips has no name; its content URL is only a default.
 - **Supervisor of the core**: restarts and installations (`NativeCore.Supervisor`) go to the launcher.
 - **Broadcasts** of the launcher (`ConfigReceiver`: `config_path`, `SmilIndexReceiver`: `smil_index_path`): applied,
   also without a found launcher, like the legacy player.
@@ -116,13 +118,12 @@ Like the legacy player, with its Java classes:
     available" for an installed apk, as the document says for QL3, and SICP has no backlight level. Not used: the
     backlight of the MStar firmware (`ITvPicture.setBacklight`, 0 clearly darker than 100) is not documented. The
     brightness of Android (`screen_brightness`, also `screenBrightness` of a window) does not reach the panel there.
-  - name and content URL: only to the garlic-launcher, whose content URL wins at the next start; otherwise a URL of
-    the CMS would be lost with the next restart. Each value on its own, like to Philips: a configuration.xml with only
-    that prop over `call("apply_config")` of the SettingsProvider, in a thread; the launcher applies only the props
-    the XML has. Not sent: the master volume, the URL the launcher gave at the start and the first name after the
-    start (it may be the default of the core from the uuid and would overwrite a name set in the launcher). A
-    launcher without `apply_config` or with another signature: only logged. Philips: nothing, its URL is only a
-    default and the firmware has no name.
+  - name and content URL: only to the garlic-launcher, which keeps them for a new player (after a new installation or
+    deleted app data). At the start and whenever they change (configuration, settings dialog, REST API, index of the
+    launcher). Each value on its own, like to Philips: a configuration.xml with only that prop over
+    `call("apply_config")` of the SettingsProvider, in a thread; the launcher applies only the props the XML has. Only
+    what differs from the launcher (`smil_content_url`, `player_name`); the master volume not. A launcher without
+    `apply_config` or with another signature: only logged. Philips: nothing.
 - **Deep standby on Philips** (`standby_mode` `deep`, the legacy player did nothing): the display is really off, not
   only dark, and the player sleeps with it; it cannot send anything until the display wakes itself. So
   `PhilipsLauncher.activateDeepStandBy()` first programs the wake time, checks it, then switches off (SICP document

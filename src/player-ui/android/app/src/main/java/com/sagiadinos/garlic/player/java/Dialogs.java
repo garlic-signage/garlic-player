@@ -124,10 +124,9 @@ final class Dialogs
     }
 
     /**
-     * Player name, content URL, HTTP server on/off and port; an error of the core keeps the dialog open. identity_locked:
-     * name and content URL come from the garlic-launcher, they are only shown.
+     * Player name, content URL, HTTP server on/off and port; an error of the core keeps the dialog open.
      */
-    static void settings(Activity activity, NativeCore core, boolean required, boolean identity_locked, Runnable cancelled)
+    static void settings(Activity activity, NativeCore core, boolean required, Runnable cancelled)
     {
         JSONObject current;
         try
@@ -142,8 +141,6 @@ final class Dialogs
         LinearLayout form   = column(ui);
         EditText     name   = field(ui, form, "Player name", current.optString("playerName"), false);
         EditText     index  = field(ui, form, "Content URL", current.optString("indexUri"), false);
-        name.setEnabled(!identity_locked);
-        index.setEnabled(!identity_locked);
         CheckBox     server = new CheckBox(ui);
         server.setText("HTTP server");
         server.setChecked(current.optBoolean("httpdEnabled", true));
