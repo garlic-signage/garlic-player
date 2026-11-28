@@ -85,7 +85,6 @@ namespace player
                 blank_screen.setControl(control);
             }
             void setDeviceControl(DeviceControl *control) { device_control = control; }
-            void setIdentityLocked(bool locked) { identity_locked = locked; }
 
             /// Locked by the supervisor: no menu, no dialogs, no shortcuts; accesskeys of the SMIL stay. Closes what
             /// is open.
@@ -153,7 +152,6 @@ namespace player
             BlankScreen            blank_screen;
             ScreenControl         *screen_control = nullptr; // the supervisor: REST hardware/display
             DeviceControl         *device_control  = nullptr;
-            bool                   identity_locked = false;
             bool                   is_locked       = false;
             bool                   running         = true;
             int                    exit_code       = 0;

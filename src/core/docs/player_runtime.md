@@ -244,9 +244,9 @@ core thread
   what has to be done, and every player has one counterpart per platform that passes it on. The core knows no
   platform: Java and SICP stay in the player. The name: "host" already means what calls `poll()`.
 - **Only restart and installation are in the interface**, what the core itself decides. The screen of
-  `adapi:blankScreen` is a matter of the frontend (`ScreenControl` of the sdl player). uuid and content URL of a
+  `adapi:blankScreen` is a matter of the frontend (`ScreenControl` of the sdl player). uuid, name and content URL of a
   supervisor are only start values (`PlayerRuntimeConfig::uuid`, the index URI); the player stays the one truth of its
-  identity ([supervisor_protocol](supervisor_protocol.md#settings)).
+  settings ([supervisor_protocol](supervisor_protocol.md#settings)).
 
 ## When something goes wrong
 

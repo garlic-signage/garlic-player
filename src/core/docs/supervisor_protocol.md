@@ -2,7 +2,8 @@
 
 What the player sends to its supervisor and gets from it: the launcher on Android, garlic-daemon on Linux,
 garlic-service on Windows. The supervisor starts the player, watches it and does what the player may not: restart the
-device, install software, switch the screen, apply device settings. The core reaches restart and installation through
+device, install software and firmware, switch the screen and the standby, apply device settings. The player is the
+one truth of its own settings; the supervisor only keeps a copy of name and content URL for a new player. The core reaches restart and installation through
 the interface `Supervisor` ([player_runtime](player_runtime.md#supervisor)), the frontend the screen through its
 `ScreenControl`; the platform part of the player speaks this protocol. The Java frontend later speaks the same.
 
@@ -82,7 +83,7 @@ setLocked                                 →  (notification, when the service m
 {"jsonrpc": "2.0", "id": 1, "result": {
   "protocol": 1,
   "supervisor": {"name": "garlic-daemon", "version": "2.0.0"},
-  "capabilities": ["reboot", "install", "screen", "deep_standby", "volume", "brightness", "configuration"],
+  "capabilities": ["reboot", "install", "screen", "deep_standby", "volume", "brightness", "identity"],
   "heartbeat_interval": 10,
   "locked": true,
   "device": {"uuid": "…", "content_url": "https://…", "player_name": "…"}
@@ -93,14 +94,15 @@ setLocked                                 →  (notification, when the service m
   client's version at all answers `-32002 protocol not supported` and closes.
 - `client`: always `player` for the player.
 - `capabilities`: what the side implements (see the tables below). The other side calls only what is listed; unknown
-  names are ignored. `configuration` of the supervisor: it delivers the configuration, see
+  names are ignored. `identity` of the supervisor: it keeps name and content URL for a new player, see
   [Settings](#settings).
 - `heartbeat_interval`: seconds, chosen by the supervisor, default 10. `0`: no hang detection.
 - `locked`: the device is in strict mode, see [Lock](#lock). Missing: `false`.
 - `device`: optional, every field optional. **Only start values**: the player takes `uuid` only if its ini has none
-  yet (the player is the one truth of its identity; `Configuration::load(uuid_seed)`), `content_url` and `player_name`
-  only if it has none. Later changes come with `applyConfiguration`. Replaces the ContentProvider queries of launcher
-  1.x (`uuid`, `smil_content_url`).
+  yet (the player is the one truth of its identity; `Configuration::load(uuid_seed)`), `content_url` only if it has
+  none, `player_name` only while it has the one made from its uuid. So a new player (new installation, deleted ini)
+  gets them back from the copy of the supervisor (`setIdentity`). Replaces the ContentProvider queries of launcher
+  1.x (`uuid`, `smil_content_url`, `player_name`).
 
 ### `heartbeat` - player → supervisor, notification
 
@@ -143,7 +145,8 @@ Requests. The result is `{}`: the supervisor has taken the command over and carr
 | `screenOn`        | `screen`       | –                               | switches the screen on                     | `CommandReceiver`, `command=screen_on` |
 | `deepStandby`     | `deep_standby` | `seconds_to_wakeup` (integer)   | deep standby, wakes up after the seconds   | `CommandReceiver`, `command=deep_standby`, `seconds_to_wakeup` (string) |
 | `setVolume`       | `volume`       | `level` (0…100)                 | master volume of the device                | –                                |
-| `setBrightness`   | `brightness`   | `level` (0…100)                 | brightness of the screen                   | –                                |
+| `setBrightness`   | `brightness`   | `level` (0…100)                 | brightness of the screen                   | `call("apply_config")` of the SettingsProvider, a configuration.xml with `display.brightness` |
+| `setIdentity`     | `identity`     | `player_name`, `content_url`    | keeps them for a new player, changes nothing | `call("apply_config")`, a configuration.xml with `info.playerName` or `content.serverUrl` |
 
 - `task_id`: of the task, `DailyReboot` or `httpd: <local time>`, as in `Supervisor::reboot()`.
 - Before `reboot` and `installSoftware` the supervisor may send `quit` and wait for `closing`, at most 10 s.
@@ -152,6 +155,9 @@ Requests. The result is `{}`: the supervisor has taken the command over and carr
 - `setVolume`, `setBrightness`: from `audio/volume` and `display/brightness` of a `configuration.xml` (`"80%"` or
   `"80"`, clamped to 0…100; no number: not sent), see [Settings](#settings). Sent after every `hello` and whenever a
   configuration changes them (`DeviceSettings` of the core).
+- `setIdentity`: after every `hello` and whenever name or content URL change, by a configuration, the settings
+  dialog, the REST API or `setIndex` (`DeviceSettings` of the core). The supervisor stores them and gives them back
+  as `device` in `hello`; it never uses or changes them itself.
 
 ## Supervisor → player
 
@@ -167,18 +173,20 @@ with `file not found`.
 
 ## Settings
 
-Who applies a setting owns it, no matter whether a supervisor is connected. So the player runs alone as it runs with
-a supervisor, and no setting exists twice.
+The player owns its settings, no matter whether a supervisor is connected. So the player runs alone as it runs with
+a supervisor. The supervisor cares only for the device: restart, installation of software and firmware, screen and
+standby, and the settings of the hardware it applies.
 
 | Setting                                                   | The player                                           |
 |-----------------------------------------------------------|------------------------------------------------------|
 | uuid, player name, content URL, HTTP server, reboot times | stores them in its ini and uses them, with and without supervisor |
 | master volume, brightness, rotation, time zone, NTP       | reads them from every `configuration.xml` (task, `-c`, `applyConfiguration`), stores them and passes them on (`setVolume`, `setBrightness`, …) if the supervisor offers it |
 
-- **Supervisor with `configuration`** (the launcher): it is the way name and content URL come in, by
-  `applyConfiguration`. The settings dialog of the player shows them but does not change them. With launcher 1.x the
-  dialog changes them; the launcher keeps a copy for a new player.
-- An `updateSettings` task of the hub changes name and content URL also with a supervisor: the hub stands above both.
+- Name and content URL change in the player: by an `updateSettings` task of the hub, the settings dialog, the REST
+  API, `applyConfiguration` or `setIndex` (e.g. from a USB stick). The settings dialog changes them also with a
+  supervisor; only the [Lock](#lock) closes it.
+- A supervisor with `identity` keeps a copy of name and content URL (`setIdentity`), only for a new player: after a
+  new installation or a deleted ini the player gets them back in `hello`. The copy never wins over the ini.
 
 ## Lock
 
@@ -227,8 +235,9 @@ The player tries in this order:
 Launcher 1.x and Philips belong to the Java frontend for Android (`src/player-ui/android`): the activity finds them
 before the player starts.
 
-- **Launcher 1.x** (frozen): `reboot`, `install`, `screen`, `deep_standby`. uuid, content URL and version from the
-  ContentProvider `com.sagiadinos.garlic.launcher.SettingsProvider` (`uuid`, `smil_content_url`, `launcher_version`);
+- **Launcher 1.x**: `reboot`, `install`, `screen`, `deep_standby`, `brightness`, `identity`. uuid, content URL, name
+  and version from the ContentProvider `com.sagiadinos.garlic.launcher.SettingsProvider` (`uuid`, `smil_content_url`,
+  `player_name`, `launcher_version`);
   commands as the broadcasts of the tables above, with the package of the launcher set (its receivers are declared in
   its manifest, Android 8+ delivers no implicit broadcasts to those). No answers, no heartbeat, no `quit`, no lock.
   `ConfigReceiver` and `SmilIndexReceiver` bring configuration and index; the exit in the menu sends
@@ -256,9 +265,12 @@ before the player starts.
   core sees at the next start (`checkPending()`), the only point that works for every supervisor.
 - **A heartbeat that proves work**, from the UI thread while the core loop runs. A heartbeat from a socket thread of
   its own would hide exactly the hang it is for.
-- **The player is the one truth of its identity.** The uuid of a supervisor is only a start value; garlic-lib took the
-  one of the launcher at every start, so a reset launcher gave the device a new identity.
-- **Who applies a setting owns it.** No setting is kept in two places, the player runs alone as with a supervisor.
+- **The player is the one truth of its settings.** uuid, name and content URL of a supervisor are only start values;
+  garlic-lib took uuid and content URL of the launcher at every start, so a reset launcher gave the device a new
+  identity, and the settings of the player could not be changed with a launcher.
+- **The supervisor cares only for the device**: restart, installation, screen, standby, hardware settings. Of name and
+  content URL it keeps only a copy for a new player (`setIdentity`), because a new installation on Android deletes
+  the ini with the app data.
 - **The supervisor decides the lock, the player follows.** The protection needs only the state, not the settings.
 - **Launcher 1.x stays as it is.** It belongs to the legacy player; the new player reaches it with less: no answer, no
   heartbeat, no lock.

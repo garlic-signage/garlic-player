@@ -490,23 +490,39 @@ namespace player
         command("deep_standby", "deepStandby", {{"seconds_to_wakeup", static_cast<long long>(wake_up.count())}});
     }
 
-    /// Only master volume and brightness go to the supervisor: a changed name or index alone sends nothing
+    /// Only what changed: master volume and brightness, or name and index
     void SupervisorClient::deviceSettings(const garlic::core::DeviceSettings &settings)
     {
-        if (settings.volume == device.volume && settings.brightness == device.brightness)
+        garlic::core::DeviceSettings before = device;
+        device                              = settings;
+        if (!answered)
             return;
-        device = settings;
-        if (answered)
-            sendDeviceSettings();
+        if (settings.volume != before.volume || settings.brightness != before.brightness)
+            sendHardwareSettings();
+        if (settings.player_name != before.player_name || settings.index_uri != before.index_uri)
+            sendIdentity();
+    }
+
+    void SupervisorClient::sendDeviceSettings()
+    {
+        sendHardwareSettings();
+        sendIdentity();
     }
 
     /// Only what is set and offered; quietly, a supervisor without volume or brightness is no error.
-    void SupervisorClient::sendDeviceSettings()
+    void SupervisorClient::sendHardwareSettings()
     {
         if (device.volume && offers("volume"))
             request("setVolume", {{"level", *device.volume}});
         if (device.brightness && offers("brightness"))
             request("setBrightness", {{"level", *device.brightness}});
+    }
+
+    /// The copy of the supervisor for a new player; quietly without the capability
+    void SupervisorClient::sendIdentity()
+    {
+        if (offers("identity"))
+            request("setIdentity", {{"player_name", device.player_name}, {"content_url", device.index_uri}});
     }
 
     void SupervisorClient::closing(const std::string &reason)

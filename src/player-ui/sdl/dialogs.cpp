@@ -119,10 +119,8 @@ namespace player
 
     // ------------------------------------------------------------------ SettingsDialog
 
-    SettingsDialog::SettingsDialog(garlic::core::ThreadedRuntime &r, bool identity_locked) : runtime(r)
+    SettingsDialog::SettingsDialog(garlic::core::ThreadedRuntime &r) : runtime(r)
     {
-        player_name.setEnabled(!identity_locked);
-        index_uri.setEnabled(!identity_locked);
         index_uri.setPlaceholder("e.g. https://indexes.smil-control.com");
         httpd_port.setDigitsOnly(true);
         ok.setHighlighted(true);

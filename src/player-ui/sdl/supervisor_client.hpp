@@ -173,7 +173,9 @@ namespace player
             void fail(const nlohmann::json &id, int code, const std::string &message, const std::string &reason = {});
             void command(const std::string &capability, const std::string &method,
                          const nlohmann::json &params = nullptr);
-            void sendDeviceSettings();
+            void sendDeviceSettings(); // both after every hello
+            void sendHardwareSettings();
+            void sendIdentity();
     };
 }
 

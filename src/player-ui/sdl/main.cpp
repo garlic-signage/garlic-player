@@ -280,12 +280,10 @@ int main(int argc, char *argv[])
                 stored_uri.set_value(r.configuration().indexUri());
             });
         bool without_index = stored_uri.get_future().get().empty();
-        bool configures    = supervisor && supervisor->offers("configuration");
         bool locked        = supervisor && supervisor->locked();
 
         if (supervisor)
         {
-            window.setIdentityLocked(configures);
             window.setLocked(locked);
             window.setScreenControl(supervisor.get());
             window.setDeviceControl(supervisor.get());
@@ -305,7 +303,7 @@ int main(int argc, char *argv[])
             window.setPoll([&supervisor] { supervisor->poll(); });
             window.setOnQuit([&supervisor] { supervisor->closing("user"); });
         }
-        if (without_index && !configures && !locked)
+        if (without_index && !locked)
             window.requireSettings();
 
         exit_code = window.run();

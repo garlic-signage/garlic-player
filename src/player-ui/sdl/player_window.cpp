@@ -705,7 +705,7 @@ namespace player
             return;
         menu.close();
         settings_required = required;
-        dialog = std::make_unique<SettingsDialog>(runtime, identity_locked); // the core stores and loads the index again
+        dialog = std::make_unique<SettingsDialog>(runtime); // the core stores and loads the index again
         SDL_StartTextInput(window);
         next_tick = Clock::now() + std::chrono::seconds(1);
         updateCursor();

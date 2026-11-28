@@ -82,8 +82,7 @@ namespace player
     class SettingsDialog final : public Dialog
     {
         public:
-            /// identity_locked: player name and content URL come from the supervisor, they are only shown
-            SettingsDialog(garlic::core::ThreadedRuntime &runtime, bool identity_locked);
+            explicit SettingsDialog(garlic::core::ThreadedRuntime &runtime);
 
             void layout(const ui::Rect &window) override;
             void draw(ui::Canvas &canvas) const override;
