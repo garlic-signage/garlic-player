@@ -10,6 +10,11 @@ on:
   schedule:
     - cron: '0 3 1 * *'
   workflow_dispatch:
+    inputs:
+      only_diagnosis:
+        description: 'Only the timed run of the test programs, no mutants'
+        type: boolean
+        default: false
 
 concurrency:
   group: mutation
@@ -71,7 +76,24 @@ jobs:
         env:
           MULL_CONFIG: ${{ github.workspace }}/src/core/mull.yml
 
+      # Diagnosis: every test program once, unchanged, in the order of the mutation tests, with the time of every
+      # test case. Mull runs each mutant as long as the whole test program, so a slow test case costs it thousands
+      # of times (player_runtime: 47 s instead of 1 s in December 2026).
+      - name: Time the test programs
+        run: |
+          cd build
+          ctest --show-only=json-v1 \
+            | python3 -c 'import json, sys; print("\n".join(t["command"][0] for t in json.load(sys.stdin)["tests"]))' \
+            | while read -r test; do
+                echo "::group::$(basename "$test")"
+                start=$EPOCHREALTIME
+                "$test" --duration=true 2>&1 | grep ' s: ' | sort -rn | head -10 || true
+                awk -v a="$start" -v b="$EPOCHREALTIME" 'BEGIN { printf "total %.2f s\n", b - a }'
+                echo "::endgroup::"
+              done
+
       - name: Mutation tests
+        if: ${{ !inputs.only_diagnosis }}
         env:
           MULL_CONFIG: ${{ github.workspace }}/src/core/mull.yml
         run: |
@@ -93,7 +115,7 @@ jobs:
                          --allow-surviving mutation/mutation.sqlite
 
       - name: Show the numbers on the summary page
-        if: always()
+        if: ${{ always() && !inputs.only_diagnosis }}
         run: |
           python3 - mutation/mutation.json >> "$GITHUB_STEP_SUMMARY" <<'EOF' || echo 'no report' >> "$GITHUB_STEP_SUMMARY"
           import collections, json, sys
@@ -110,11 +132,12 @@ jobs:
           EOF
 
       - name: Make the badge
+        if: ${{ !inputs.only_diagnosis }}
         run: python3 .github/scripts/mutation_badge.py mutation/mutation.json mutation/mutation.svg
 
       # the surviving mutants for the triage; mutation.txt lists them like compiler warnings
       - name: Upload the report
-        if: always()
+        if: ${{ always() && !inputs.only_diagnosis }}
         uses: actions/upload-artifact@v4
         with:
           name: mutation-report
@@ -124,7 +147,7 @@ jobs:
             mutation/mutation.json
 
       - name: Commit badge to the branch badges
-        if: github.ref == 'refs/heads/master'
+        if: ${{ github.ref == 'refs/heads/master' && !inputs.only_diagnosis }}
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
