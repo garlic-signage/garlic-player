@@ -37,7 +37,10 @@ local network) the player runs, but shows no widgets and no web pages from the c
 
 ## URL parameters, menu, keys
 
-- `index=<URI>`: the SMIL index, like `SMIL_INDEX` on the command line; empty: the one in the settings.
+- `index=<URI>`: the SMIL index, like `SMIL_INDEX` on the command line; empty: the one in the settings. In the copy for
+  garlic-hub (`<meta name="garlic-index-origin" content="same">`, set by `wasm.sh`) only an index of the own origin:
+  a link with a foreign index would run its widgets and web pages in the origin of the hub, with the session of
+  whoever opens it.
 - `storage=memory`: the cache only in memory, gone with the page (e.g. for a preview). Default: kept in IndexedDB.
 - `uuid=<uuid>&name=<player name>`: they are written into the configuration before the start, so the player asks the
   hub as this player and gets its playlist.
