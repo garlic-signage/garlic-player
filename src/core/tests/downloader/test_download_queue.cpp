@@ -339,3 +339,57 @@ TEST_CASE("jobs can be added from inside the callback")
 
     CHECK(finished == std::vector<std::string>{mediaUrl(0), mediaUrl(1)});
 }
+
+TEST_CASE("the index does not wait for the media")
+{
+    const std::string index_url = "http://example.com/index.smil";
+    Fixture           f(2);
+    for (int i = 0; i < 4; ++i)
+    {
+        f.serve(mediaUrl(i), std::string(100, 'x'));
+        f.queue.add(mediaUrl(i));
+    }
+    f.serve(index_url);
+    f.queue.addIndex(index_url, "index.smil");
+    f.queue.addIndex(index_url, "index.smil"); // running
+
+    CHECK(f.queue.runningCount() == 3);
+    CHECK(f.queue.pendingCount() == 2);
+    CHECK(f.queue.count([&](std::string_view url) { return url == index_url; }) == 1);
+
+    f.runUntilIdle();
+    CHECK(f.finishedUrls() == std::vector<std::string>{index_url, mediaUrl(0), mediaUrl(1), mediaUrl(2), mediaUrl(3)});
+}
+
+TEST_CASE("the place of the index is not for media, a second index waits for the first")
+{
+    const std::string first = "http://example.com/a.smil", second = "http://example.com/b.smil";
+    Fixture           f(1);
+    f.serve(first);
+    f.serve(second);
+    f.serve(mediaUrl(0));
+    f.serve(mediaUrl(1));
+    f.queue.add(mediaUrl(0));
+    f.queue.add(mediaUrl(1));
+    CHECK(f.queue.runningCount() == 1);
+
+    f.queue.addIndex(first, "index.smil");
+    f.queue.addIndex(second, "index.smil");
+    f.queue.addIndex(second, "index.smil"); // waiting
+    CHECK(f.queue.runningCount() == 2);
+    CHECK(f.queue.pendingCount() == 2);
+    CHECK(f.queue.count([&](std::string_view url) { return url == second; }) == 1);
+
+    SUBCASE("all of them finish")
+    {
+        f.runUntilIdle();
+        CHECK(f.results.size() == 4);
+    }
+    SUBCASE("clear() drops the waiting index, too")
+    {
+        f.queue.clear();
+        CHECK(f.queue.isIdle());
+        f.runUntilIdle();
+        CHECK(f.results.empty());
+    }
+}

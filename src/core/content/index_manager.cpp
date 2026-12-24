@@ -80,7 +80,7 @@ namespace garlic::core::content
             if (auto document = read(cache))
                 accept(std::move(*document), cache);
         }
-        queue.add(remote_url, file_name);
+        queue.addIndex(remote_url, file_name);
     }
 
     void IndexManager::poll()
@@ -88,7 +88,7 @@ namespace garlic::core::content
         if (next_check && clock.monotonic() >= *next_check)
         {
             next_check.reset();
-            queue.add(remote_url, file_name); // only set by checkIn(), so the source is remote
+            queue.addIndex(remote_url, file_name); // only set by checkIn(), so the source is remote
         }
     }
 

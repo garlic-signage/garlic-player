@@ -33,6 +33,7 @@ namespace garlic::core::downloader
      * Distributes download jobs to a fixed number of parallel Downloaders.
      *
      * - Jobs run in the order they were added.
+     * - The index has a Downloader of its own (addIndex): it never waits for the media.
      * - A URL that is already waiting or running is not added a second time.
      * - Every job ends with exactly one call of on_finished, always from inside a poll().
      *
@@ -48,6 +49,9 @@ namespace garlic::core::downloader
             /// Adds a job. file_name: fixed name in the cache (e.g. "index.smil"), empty = derived from the URL.
             void add(std::string url, std::string file_name = {});
 
+            /// Adds the index: it runs beside the max_parallel downloads, so large media do not hold back a new one.
+            void addIndex(std::string url, std::string file_name);
+
             /// Removes all waiting jobs and cancels the running ones, without calling on_finished.
             void clear();
 
@@ -57,9 +61,9 @@ namespace garlic::core::downloader
             /// For all downloaders, from their next request on.
             void setUserAgent(const std::string &user_agent);
 
-            std::size_t pendingCount() const noexcept { return pending.size(); }
+            std::size_t pendingCount() const noexcept { return pending.size() + pending_index.size(); }
             std::size_t runningCount() const noexcept;
-            bool        isIdle() const noexcept { return pending.empty() && runningCount() == 0; }
+            bool        isIdle() const noexcept { return pendingCount() == 0 && runningCount() == 0; }
 
             using UrlFilter = std::function<bool(std::string_view url)>;
 
@@ -94,10 +98,12 @@ namespace garlic::core::downloader
             };
 
             void startPending();
+            void start(std::size_t slot, std::deque<Job> &jobs);
             bool contains(std::string_view url) const;
 
-            std::vector<Slot>            slots;
+            std::vector<Slot>            slots; // the last one is for the index
             std::deque<Job>              pending;
+            std::deque<Job>              pending_index;
             Downloader::FinishedCallback on_finished;
             std::uint64_t                starts = 0;
     };

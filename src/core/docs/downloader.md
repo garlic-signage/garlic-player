@@ -147,13 +147,15 @@ Header: `downloader/download_queue.hpp`
 
 ```cpp
 DownloadQueue queue{transport, fs, inventory, clock, config, 4, [](const DownloadResult &r) { … }};
-queue.add(index_url, "index.smil");
+queue.addIndex(index_url, "index.smil");
 queue.add(media_url);
 // host loop: transport.poll(); queue.poll();
 ```
 
 - `max_parallel` Downloaders are created once and reused (0 counts as 1).
 - Jobs run in the order they were added.
+- The index (`addIndex()`) has one Downloader more for itself, beside `max_parallel`: after a restart the media of the
+  cached index are queued first, and large videos would hold back a new index for minutes.
 - A URL that is waiting or running is ignored when added again; after it finished it can be added again.
 - One callback for all results, exactly once per job, always from inside a `poll()`. Jobs can be added from inside
   the callback (e.g. after the index was loaded).

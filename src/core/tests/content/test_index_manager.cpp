@@ -359,3 +359,34 @@ TEST_CASE("the cached index removed by hand: the downloaded one is handed on, al
     CHECK(f.titles == std::vector<std::string>{"v1", "v1"});
     CHECK(f.fs.exists("cache/index.smil"));
 }
+
+TEST_CASE("a restart gets the new index before the media of the cached one")
+{
+    const std::string        uri = "http://hub/player/index.smil?id=1";
+    Fixture                  f(uri);
+    std::vector<std::string> finished;
+    f.serve(uri, indexText("old"), "application/smil+xml");
+    f.index.start();
+    f.runUntilIdle();
+
+    // the media of the cached index occupy both downloads and wait
+    f.on_result = [&](const downloader::DownloadResult &r)
+    {
+        finished.push_back(r.url);
+        if (r.url == uri)
+            f.index.downloaded(r);
+    };
+    for (int i = 0; i < 4; ++i)
+    {
+        std::string url = "http://hub/" + std::to_string(i) + ".mp4";
+        f.serve(url, std::string(3 << 20, 'x'), "video/mp4");
+        f.queue.add(url);
+    }
+    f.serve(uri, indexText("new"), "application/smil+xml", "v2");
+    f.index.start();
+    f.runUntilIdle();
+
+    CHECK(f.titles == std::vector<std::string>{"old", "old", "new"});
+    REQUIRE(finished.size() == 5);
+    CHECK(finished.front() == uri);
+}

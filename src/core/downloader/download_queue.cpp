@@ -26,7 +26,7 @@ namespace garlic::core::downloader
                                  Downloader::FinishedCallback callback)
         : on_finished(std::move(callback))
     {
-        slots.resize(std::max<std::size_t>(max_parallel, 1));
+        slots.resize(std::max<std::size_t>(max_parallel, 1) + 1); // and the one for the index
         for (Slot &slot : slots)
             slot.downloader = std::make_unique<Downloader>(transport, fs, inventory, clock, config);
     }
@@ -40,9 +40,19 @@ namespace garlic::core::downloader
         startPending();
     }
 
+    void DownloadQueue::addIndex(std::string url, std::string file_name)
+    {
+        if (contains(url))
+            return;
+
+        pending_index.push_back({std::move(url), std::move(file_name)});
+        startPending();
+    }
+
     void DownloadQueue::clear()
     {
         pending.clear();
+        pending_index.clear();
         for (Slot &slot : slots)
         {
             slot.downloader->cancel();
@@ -71,8 +81,9 @@ namespace garlic::core::downloader
     std::size_t DownloadQueue::count(const UrlFilter &filter) const
     {
         std::size_t n = 0;
-        for (const Job &job : pending)
-            n += filter(job.url) ? 1 : 0;
+        for (const auto *jobs : {&pending_index, &pending})
+            for (const Job &job : *jobs)
+                n += filter(job.url) ? 1 : 0;
         for (const Slot &slot : slots)
             n += slot.downloader->isBusy() && filter(slot.url) ? 1 : 0;
         return n;
@@ -103,32 +114,39 @@ namespace garlic::core::downloader
 
     void DownloadQueue::startPending()
     {
-        for (std::size_t i = 0; i < slots.size() && !pending.empty(); ++i)
-        {
-            Slot &slot = slots[i];
-            if (slot.downloader->isBusy())
-                continue;
+        std::size_t index_slot = slots.size() - 1;
+        start(index_slot, pending_index);
+        for (std::size_t i = 0; i < index_slot; ++i)
+            start(i, pending);
+    }
 
-            Job job = std::move(pending.front());
-            pending.pop_front();
-            slot.url     = job.url;
-            slot.started = ++starts;
+    /// The next job, if there is one and the slot is free
+    void DownloadQueue::start(std::size_t i, std::deque<Job> &jobs)
+    {
+        Slot &slot = slots[i];
+        if (jobs.empty() || slot.downloader->isBusy())
+            return;
 
-            // slots never reallocate after construction, so the index stays valid
-            slot.downloader->start(std::move(job.url), std::move(job.file_name),
-                                   [this, i](const DownloadResult &result)
-                                   {
-                                       slots[i].url.clear();
-                                       if (on_finished)
-                                           on_finished(result);
-                                       startPending();
-                                   });
-        }
+        Job job = std::move(jobs.front());
+        jobs.pop_front();
+        slot.url     = job.url;
+        slot.started = ++starts;
+
+        // slots never reallocate after construction, so the index stays valid
+        slot.downloader->start(std::move(job.url), std::move(job.file_name),
+                               [this, i](const DownloadResult &result)
+                               {
+                                   slots[i].url.clear();
+                                   if (on_finished)
+                                       on_finished(result);
+                                   startPending();
+                               });
     }
 
     bool DownloadQueue::contains(std::string_view url) const
     {
-        return std::ranges::any_of(pending, [url](const Job &job) { return job.url == url; }) ||
+        auto is_url = [url](const Job &job) { return job.url == url; };
+        return std::ranges::any_of(pending, is_url) || std::ranges::any_of(pending_index, is_url) ||
                std::ranges::any_of(slots, [url](const Slot &slot) { return slot.url == url; });
     }
 }
