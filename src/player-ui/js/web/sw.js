@@ -15,11 +15,13 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(serve(decodeURI(url.pathname.slice(PREFIX.length - 1)))); // keeps the leading /
 });
 
-/// Asks the player pages (not the iframes) one after the other; the first that has the file answers.
+/// Asks the player pages one after the other; the first that has the file answers. The player itself may run in an
+/// iframe (preview in garlic-hub), so the address decides: other pages of the origin would never answer, and the web
+/// pages and widgets below garlic-fs/ have no files.
 async function serve(path) {
     const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     for (const client of windows) {
-        if (client.frameType !== 'top-level' || new URL(client.url).pathname.startsWith(PREFIX))
+        if (!client.url.startsWith(self.registration.scope) || new URL(client.url).pathname.startsWith(PREFIX))
             continue;
         const file = await ask(client, path);
         if (file)
