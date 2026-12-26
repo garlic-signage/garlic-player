@@ -9,14 +9,14 @@ from 2026-01-01 00:00:00 for 120s
 15s freeze fade_web
 15s start color_img
 15s stop fade_web
-18s fadeOut color_img
+18.400s fadeOut color_img
 19s freeze color_img
 19s start color_video
 19s stop color_img
 29s freeze color_video
 29s start color_web
 29s stop color_video
-33s fadeOut color_web
+33.400s fadeOut color_web
 34s freeze color_web
 34s start color_img2
 34s stop color_web

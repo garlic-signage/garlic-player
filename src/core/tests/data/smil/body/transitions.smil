@@ -6,29 +6,29 @@
 			<root-layout id="display:0" width="1920" height="1080" />
 			<region regionName="screen" top="0" left="0" width="1920" height="1080" z-index="1" backgroundColor="#0000aa" />
 		</layout>
-		<transition xml:id="crossfade" type="fade" subtype="crossfade" dur="1s" />
-		<transition xml:id="to_black" type="fade" subtype="fadeToColor" dur="1s" />
-		<transition xml:id="from_black" type="fade" subtype="fadeFromColor" dur="1s" />
-		<transition xml:id="to_red" type="fade" subtype="fadeToColor" fadeColor="#ff0000" dur="1s" />
-		<transition xml:id="from_red" type="fade" subtype="fadeFromColor" fadeColor="#ff0000" dur="1s" />
-		<transition xml:id="wipe_right" type="barWipe" subtype="leftToRight" borderWidth="600" borderColor="blend" dur="1500ms" />
-		<transition xml:id="wipe_left" type="barWipe" subtype="leftToRight" direction="reverse" borderWidth="600" borderColor="blend" dur="1500ms" />
-		<transition xml:id="wipe_down" type="barWipe" subtype="topToBottom" borderWidth="400" borderColor="blend" dur="1500ms" />
-		<transition xml:id="wipe_up" type="barWipe" subtype="topToBottom" direction="reverse" borderWidth="400" borderColor="blend" dur="1500ms" />
-		<transition xml:id="iris_out" type="irisWipe" subtype="rectangle" borderWidth="200" borderColor="blend" dur="1500ms" />
-		<transition xml:id="iris_in" type="irisWipe" subtype="rectangle" direction="reverse" borderWidth="200" borderColor="blend" dur="1500ms" />
-		<transition xml:id="diamond_out" type="irisWipe" subtype="diamond" borderWidth="200" borderColor="blend" dur="1500ms" />
-		<transition xml:id="diamond_in" type="irisWipe" subtype="diamond" direction="reverse" borderWidth="200" borderColor="blend" dur="1500ms" />
-		<transition xml:id="clock_12" type="clockWipe" subtype="clockwiseTwelve" borderWidth="200" borderColor="blend" dur="1500ms" />
-		<transition xml:id="clock_3" type="clockWipe" subtype="clockwiseThree" borderWidth="200" borderColor="blend" dur="1500ms" />
-		<transition xml:id="clock_6" type="clockWipe" subtype="clockwiseSix" borderWidth="200" borderColor="blend" dur="1500ms" />
-		<transition xml:id="clock_9_back" type="clockWipe" subtype="clockwiseNine" direction="reverse" borderWidth="200" borderColor="blend" dur="1500ms" />
-		<transition xml:id="snake_across" type="snakeWipe" subtype="topLeftHorizontal" borderWidth="200" borderColor="blend" dur="1500ms" />
-		<transition xml:id="snake_down" type="snakeWipe" subtype="topLeftVertical" borderWidth="200" borderColor="blend" dur="1500ms" />
-		<transition xml:id="snake_diagonal" type="snakeWipe" subtype="topLeftDiagonal" borderWidth="200" borderColor="blend" dur="1500ms" />
-		<transition xml:id="snake_top_right" type="snakeWipe" subtype="topRightDiagonal" borderWidth="200" borderColor="blend" dur="1500ms" />
-		<transition xml:id="snake_bottom_right" type="snakeWipe" subtype="bottomRightDiagonal" borderWidth="200" borderColor="blend" dur="1500ms" />
-		<transition xml:id="snake_bottom_left_back" type="snakeWipe" subtype="bottomLeftDiagonal" direction="reverse" borderWidth="200" borderColor="blend" dur="1500ms" />
+		<transition xml:id="crossfade" type="fade" subtype="crossfade" dur="600ms" />
+		<transition xml:id="to_black" type="fade" subtype="fadeToColor" dur="600ms" />
+		<transition xml:id="from_black" type="fade" subtype="fadeFromColor" dur="600ms" />
+		<transition xml:id="to_red" type="fade" subtype="fadeToColor" fadeColor="#ff0000" dur="600ms" />
+		<transition xml:id="from_red" type="fade" subtype="fadeFromColor" fadeColor="#ff0000" dur="600ms" />
+		<transition xml:id="wipe_right" type="barWipe" subtype="leftToRight" borderWidth="600" borderColor="blend" dur="600ms" />
+		<transition xml:id="wipe_left" type="barWipe" subtype="leftToRight" direction="reverse" borderWidth="600" borderColor="blend" dur="600ms" />
+		<transition xml:id="wipe_down" type="barWipe" subtype="topToBottom" borderWidth="400" borderColor="blend" dur="600ms" />
+		<transition xml:id="wipe_up" type="barWipe" subtype="topToBottom" direction="reverse" borderWidth="400" borderColor="blend" dur="600ms" />
+		<transition xml:id="iris_out" type="irisWipe" subtype="rectangle" borderWidth="200" borderColor="blend" dur="600ms" />
+		<transition xml:id="iris_in" type="irisWipe" subtype="rectangle" direction="reverse" borderWidth="200" borderColor="blend" dur="600ms" />
+		<transition xml:id="diamond_out" type="irisWipe" subtype="diamond" borderWidth="200" borderColor="blend" dur="600ms" />
+		<transition xml:id="diamond_in" type="irisWipe" subtype="diamond" direction="reverse" borderWidth="200" borderColor="blend" dur="600ms" />
+		<transition xml:id="clock_12" type="clockWipe" subtype="clockwiseTwelve" borderWidth="200" borderColor="blend" dur="600ms" />
+		<transition xml:id="clock_3" type="clockWipe" subtype="clockwiseThree" borderWidth="200" borderColor="blend" dur="600ms" />
+		<transition xml:id="clock_6" type="clockWipe" subtype="clockwiseSix" borderWidth="200" borderColor="blend" dur="600ms" />
+		<transition xml:id="clock_9_back" type="clockWipe" subtype="clockwiseNine" direction="reverse" borderWidth="200" borderColor="blend" dur="600ms" />
+		<transition xml:id="snake_across" type="snakeWipe" subtype="topLeftHorizontal" borderWidth="200" borderColor="blend" dur="600ms" />
+		<transition xml:id="snake_down" type="snakeWipe" subtype="topLeftVertical" borderWidth="200" borderColor="blend" dur="600ms" />
+		<transition xml:id="snake_diagonal" type="snakeWipe" subtype="topLeftDiagonal" borderWidth="200" borderColor="blend" dur="600ms" />
+		<transition xml:id="snake_top_right" type="snakeWipe" subtype="topRightDiagonal" borderWidth="200" borderColor="blend" dur="600ms" />
+		<transition xml:id="snake_bottom_right" type="snakeWipe" subtype="bottomRightDiagonal" borderWidth="200" borderColor="blend" dur="600ms" />
+		<transition xml:id="snake_bottom_left_back" type="snakeWipe" subtype="bottomLeftDiagonal" direction="reverse" borderWidth="200" borderColor="blend" dur="600ms" />
 	</head>
 	<body>
 		<seq repeatCount="indefinite" fillDefault="transition">
