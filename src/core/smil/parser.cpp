@@ -735,12 +735,22 @@ namespace garlic::core::smil
                 {
                     std::chrono::milliseconds dur{0};
                     std::string               color; // fadeToColor, fadeFromColor
-                    std::string               wipe;  // barWipe: where the edge goes; both empty = crossfade
-                    int                       border = 0; // barWipe: width of the soft edge
+                    std::string               wipe;  // Media::trans_in_wipe; both empty = crossfade
+                    int                       border = 0; // wipe: width of the soft edge
                     bool                      known_type    = false;
                     bool                      known_subtype = false; // or none given: the default one
                 };
                 std::map<std::string, Transition, std::less<>> transitions; // <transition> by id
+
+                // the wipes the players know: type → subtypes, the first one is the default
+                inline static const std::map<std::string, std::vector<std::string>, std::less<>> wipes = {
+                    {"barWipe", {"leftToRight", "topToBottom"}},
+                    {"irisWipe", {"rectangle", "diamond"}},
+                    {"clockWipe", {"clockwiseTwelve", "clockwiseThree", "clockwiseSix", "clockwiseNine"}},
+                    {"snakeWipe",
+                     {"topLeftHorizontal", "topLeftVertical", "topLeftDiagonal", "topRightDiagonal",
+                      "bottomRightDiagonal", "bottomLeftDiagonal"}},
+                };
 
                 /// id, xml:id (SMIL 3.0) or "<tag>_<line>_<number>" if the SMIL has none.
                 std::string parseId(const xmlNode *node)
@@ -782,8 +792,8 @@ namespace garlic::core::smil
                  * <transition xml:id="fade" type="fade" dur="1s"/>, dur is 1 s if missing (SMIL).
                  * <transition xml:id="black" type="fade" subtype="fadeToColor" fadeColor="black"/>, the same with
                  * fadeFromColor; black if missing.
-                 * <transition xml:id="wipe" type="barWipe" subtype="leftToRight" direction="reverse"/>, the same with
-                 * topToBottom; leftToRight and direction="forward" if missing. With
+                 * <transition xml:id="wipe" type="barWipe" subtype="leftToRight" direction="reverse"/>, the types and
+                 * subtypes of wipes; the first subtype and direction="forward" if missing. With
                  * borderWidth="300" borderColor="blend" its edge is soft, 300 pixels wide; a border in a color is not
                  * supported, the edge is hard then. An unknown subtype is played as the default one of its type, an
                  * unknown type as crossfade, but see parseTransitionList().
@@ -806,16 +816,18 @@ namespace garlic::core::smil
                         if (color && transition.color.empty())
                             transition.color = "black";
                     }
-                    if (type == "barWipe")
+                    if (auto wipe = wipes.find(type.value_or("")); wipe != wipes.end())
                     {
-                        bool reverse             = attribute(node, "direction") == "reverse";
-                        bool down                = subtype == "topToBottom";
+                        const auto &subtypes     = wipe->second;
+                        auto        known        = std::ranges::find(subtypes, subtype.value_or(subtypes.front()));
+                        bool        reverse      = attribute(node, "direction") == "reverse";
                         transition.known_type    = true;
-                        transition.known_subtype = !subtype || subtype == "leftToRight" || down;
-                        if (down)
-                            transition.wipe = reverse ? "bottomToTop" : "topToBottom";
-                        else
-                            transition.wipe = reverse ? "rightToLeft" : "leftToRight";
+                        transition.known_subtype = known != subtypes.end();
+                        transition.wipe          = transition.known_subtype ? *known : subtypes.front();
+                        if (reverse && type == "barWipe")
+                            transition.wipe = transition.wipe == "topToBottom" ? "bottomToTop" : "rightToLeft";
+                        else if (reverse)
+                            transition.wipe += " reverse";
                         if (attribute(node, "borderColor") == "blend")
                             transition.border = std::max(toInt(attribute(node, "borderWidth").value_or("0")), 0);
                     }

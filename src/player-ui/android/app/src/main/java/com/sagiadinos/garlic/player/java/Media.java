@@ -81,7 +81,7 @@ abstract class Media
     long          trans_out;
     Integer       trans_in_color;  // null: crossfade
     Integer       trans_out_color;
-    String        trans_in_wipe  = ""; // barWipe: leftToRight, rightToLeft, topToBottom, bottomToTop; "": crossfade
+    String        trans_in_wipe  = ""; // Media::trans_in_wipe of the core; "": crossfade
     String        trans_out_wipe = "";
     float         trans_in_edge;  // soft edge of the wipe as share of the region, 0: hard
     float         trans_out_edge;
@@ -186,7 +186,7 @@ abstract class Media
         wiping = null;
     }
 
-    /** The barWipe that runs over this view of the medium, else null; the region draws the view with it */
+    /** The wipe that runs over this view of the medium, else null; the region draws the view with it */
     Wipe wipeOf(View view)
     {
         return wiping != null && wiping.view == view ? wiping : null;

@@ -61,6 +61,7 @@ add_executable(sdl
     player_window.cpp
     media.cpp
     place.cpp
+    wipe_mask.cpp
     file_url.cpp
     color.cpp
     dialogs.cpp

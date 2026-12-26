@@ -23,6 +23,7 @@
 #include "media.hpp"
 #include "ui/controls.hpp"
 #include "ui/sdl_canvas.hpp"
+#include "wipe_mask.hpp"
 
 #include "player_runtime/threaded_runtime.hpp"
 
@@ -127,6 +128,7 @@ namespace player
             SDL_Window                    *window   = nullptr;
             SDL_Renderer                  *renderer = nullptr;
             std::unique_ptr<ui::SdlCanvas> canvas;
+            std::unique_ptr<WipeMask>      wipe_mask;
             WindowMode                     mode = WindowMode::Windowed;
             int                            windowed_width  = 980;
             int                            windowed_height = 540;

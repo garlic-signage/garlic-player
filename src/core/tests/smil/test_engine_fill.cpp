@@ -16,6 +16,7 @@
  along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 #include "engine_runner.hpp"
+#include "smil/wipe.hpp"
 
 using namespace garlic::core::smil;
 using namespace garlic::core::tests;
@@ -327,6 +328,24 @@ TEST_CASE("barWipe: where the edge goes; an unknown subtype is the default one")
     CHECK(media(2).trans_in_wipe == "leftToRight");
     CHECK(media(2).trans_in == 1s);
     CHECK(media(2).trans_out_wipe.empty());
+}
+
+TEST_CASE("irisWipe, clockWipe, snakeWipe: subtype, its default and reverse")
+{
+    auto wipe = [](const std::string &attributes)
+    {
+        auto document = parse(R"(<smil><head><transition xml:id="t" )" + attributes +
+                              R"(/></head><body><img src="1" dur="9s" transIn="t"/></body></smil>)");
+        REQUIRE(document.has_value());
+        return std::get<Media>(document->body.children.at(0)).trans_in_wipe;
+    };
+    CHECK(wipe(R"(type="irisWipe")") == "rectangle");
+    CHECK(wipe(R"(type="irisWipe" subtype="diamond" direction="reverse")") == "diamond reverse");
+    CHECK(wipe(R"(type="irisWipe" subtype="clockwiseSix")") == "rectangle"); // of another type
+    CHECK(wipe(R"(type="clockWipe")") == "clockwiseTwelve");
+    CHECK(wipe(R"(type="clockWipe" subtype="clockwiseNine")") == "clockwiseNine");
+    CHECK(wipe(R"(type="snakeWipe" direction="reverse")") == "topLeftHorizontal reverse");
+    CHECK(wipe(R"(type="snakeWipe" subtype="bottomLeftDiagonal")") == "bottomLeftDiagonal");
 }
 
 TEST_CASE("transIn as list: the first transition the players know")

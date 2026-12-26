@@ -21,6 +21,7 @@
 #include "color.hpp"
 #include "place.hpp"
 #include "smil/document.hpp"
+#include "smil/wipe.hpp"
 
 #include <SDL3/SDL_events.h>
 #include <SDL3/SDL_render.h>
@@ -109,8 +110,9 @@ namespace player
                     bool                                  out = false;
                     std::chrono::steady_clock::time_point begin;
                     std::chrono::milliseconds             duration{0};
-                    std::string                           wipe{};    // barWipe, wipeBands(); empty = opacity
+                    std::string                           wipe{};    // of the SMIL; empty = opacity
                     float                                 edge = 0;  // of the wipe
+                    garlic::core::smil::WipeMap           map{};     // of the other wipes, made with the first draw
                     float                                 share = 0; // of the duration, at the last settleStills()
             };
             std::optional<Fade> fade;

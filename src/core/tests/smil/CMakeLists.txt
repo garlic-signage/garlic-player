@@ -13,6 +13,7 @@ add_executable(garlic_core_smil_tests
     test_engine_excl.cpp
     test_engine_fill.cpp
     test_engine_triggers.cpp
+    test_wipe.cpp
     test_golden.cpp
 )
 garlic_core_set_options(garlic_core_smil_tests TEST)

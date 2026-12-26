@@ -144,6 +144,8 @@ public final class NativeCore
 
     private native long create(String ini, String cache, String logs, String index, String uuid, String launcher,
                                String ca_bundle, int seed, boolean supervised);
+    /** irisWipe, clockWipe, snakeWipe: width and height of the map, then for each point when it changes, 0 to 65535 */
+    public static native char[] wipeMap(String wipe, double aspect);
     private static native String start(long handle);
     private static native String takeEvents(long handle);
     private static native void destroy(long handle);

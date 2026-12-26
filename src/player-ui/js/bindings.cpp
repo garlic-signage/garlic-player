@@ -21,6 +21,7 @@
 #include "downloader/fetch_transport.hpp"
 #include "player_runtime/player_runtime_api.hpp"
 #include "smil/document.hpp"
+#include "smil/wipe.hpp"
 
 #include <emscripten/bind.h>
 #include <emscripten/val.h>

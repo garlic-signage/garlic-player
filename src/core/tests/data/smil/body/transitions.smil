@@ -15,6 +15,20 @@
 		<transition xml:id="wipe_left" type="barWipe" subtype="leftToRight" direction="reverse" borderWidth="600" borderColor="blend" dur="1500ms" />
 		<transition xml:id="wipe_down" type="barWipe" subtype="topToBottom" borderWidth="400" borderColor="blend" dur="1500ms" />
 		<transition xml:id="wipe_up" type="barWipe" subtype="topToBottom" direction="reverse" borderWidth="400" borderColor="blend" dur="1500ms" />
+		<transition xml:id="iris_out" type="irisWipe" subtype="rectangle" borderWidth="200" borderColor="blend" dur="1500ms" />
+		<transition xml:id="iris_in" type="irisWipe" subtype="rectangle" direction="reverse" borderWidth="200" borderColor="blend" dur="1500ms" />
+		<transition xml:id="diamond_out" type="irisWipe" subtype="diamond" borderWidth="200" borderColor="blend" dur="1500ms" />
+		<transition xml:id="diamond_in" type="irisWipe" subtype="diamond" direction="reverse" borderWidth="200" borderColor="blend" dur="1500ms" />
+		<transition xml:id="clock_12" type="clockWipe" subtype="clockwiseTwelve" borderWidth="200" borderColor="blend" dur="1500ms" />
+		<transition xml:id="clock_3" type="clockWipe" subtype="clockwiseThree" borderWidth="200" borderColor="blend" dur="1500ms" />
+		<transition xml:id="clock_6" type="clockWipe" subtype="clockwiseSix" borderWidth="200" borderColor="blend" dur="1500ms" />
+		<transition xml:id="clock_9_back" type="clockWipe" subtype="clockwiseNine" direction="reverse" borderWidth="200" borderColor="blend" dur="1500ms" />
+		<transition xml:id="snake_across" type="snakeWipe" subtype="topLeftHorizontal" borderWidth="200" borderColor="blend" dur="1500ms" />
+		<transition xml:id="snake_down" type="snakeWipe" subtype="topLeftVertical" borderWidth="200" borderColor="blend" dur="1500ms" />
+		<transition xml:id="snake_diagonal" type="snakeWipe" subtype="topLeftDiagonal" borderWidth="200" borderColor="blend" dur="1500ms" />
+		<transition xml:id="snake_top_right" type="snakeWipe" subtype="topRightDiagonal" borderWidth="200" borderColor="blend" dur="1500ms" />
+		<transition xml:id="snake_bottom_right" type="snakeWipe" subtype="bottomRightDiagonal" borderWidth="200" borderColor="blend" dur="1500ms" />
+		<transition xml:id="snake_bottom_left_back" type="snakeWipe" subtype="bottomLeftDiagonal" direction="reverse" borderWidth="200" borderColor="blend" dur="1500ms" />
 	</head>
 	<body>
 		<seq repeatCount="indefinite" fillDefault="transition">
@@ -35,6 +49,26 @@
 			<img xml:id="wipe_img" src="../../images/0004.jpg" dur="4s" region="screen" fit="fill" transIn="wipe_down" />
 			<video xml:id="wipe_video2" src="../../videos/0004.webm" dur="4s" region="screen" fit="fill" transIn="wipe_up" />
 			<video xml:id="wipe_video3" src="../../videos/0001.mp4" dur="4s" region="screen" fit="fill" transIn="wipe_right" transOut="wipe_left" />
+
+			<!-- iris: rectangle and diamond, each from the center and back into it -->
+			<img xml:id="iris_out_img" src="../../images/0006.jpg" dur="3s" region="screen" fit="fill" transIn="iris_out" />
+			<video xml:id="iris_in_video" src="../../videos/0001.mp4" dur="4s" region="screen" fit="fill" transIn="iris_in" />
+			<text xml:id="diamond_out_web" src="https://example.com" dur="4s" region="screen" transIn="diamond_out" />
+			<img xml:id="diamond_in_img" src="../../images/0007.jpg" dur="3s" region="screen" fit="fill" transIn="diamond_in" />
+
+			<!-- clock: from twelve, three, six, and from nine counterclockwise -->
+			<video xml:id="clock_12_video" src="../../videos/0004.webm" dur="4s" region="screen" fit="fill" transIn="clock_12" />
+			<text xml:id="clock_3_web" src="https://example.com" dur="4s" region="screen" transIn="clock_3" />
+			<img xml:id="clock_6_img" src="../../images/0008.jpg" dur="3s" region="screen" fit="fill" transIn="clock_6" />
+			<video xml:id="clock_9_video" src="../../videos/0001.mp4" dur="4s" region="screen" fit="fill" transIn="clock_9_back" />
+
+			<!-- snake: along the rows, the columns, the diagonals from each corner, the last one backwards -->
+			<text xml:id="snake_across_web" src="https://example.com" dur="4s" region="screen" transIn="snake_across" />
+			<img xml:id="snake_down_img" src="../../images/0009.jpg" dur="3s" region="screen" fit="fill" transIn="snake_down" />
+			<video xml:id="snake_diagonal_video" src="../../videos/0004.webm" dur="4s" region="screen" fit="fill" transIn="snake_diagonal" />
+			<img xml:id="snake_top_right_img" src="../../images/0010.jpg" dur="3s" region="screen" fit="fill" transIn="snake_top_right" />
+			<img xml:id="snake_bottom_right_img" src="../../images/0011.jpg" dur="3s" region="screen" fit="fill" transIn="snake_bottom_right" />
+			<video xml:id="snake_bottom_left_video" src="../../videos/0001.mp4" dur="4s" region="screen" fit="fill" transIn="snake_bottom_left_back" />
 
 			<!-- only transOut: left over this image, then down to the blue background -->
 			<img xml:id="out_img" src="../../images/0005.jpg" dur="4s" region="screen" fit="fill" fill="remove" transOut="wipe_down" />

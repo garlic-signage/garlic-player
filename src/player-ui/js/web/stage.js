@@ -30,10 +30,124 @@ const NOT_YET = {
 };
 const TOWARDS = { leftToRight: 'right', rightToLeft: 'left', topToBottom: 'bottom', bottomToTop: 'top' };
 
-/// Runs a barWipe over element, out: it is cut off behind the edge, else before it. edge: width of the soft edge as
+const isBar = (wipe) => wipe in WIPED;
+
+/// Of an irisWipe: the directions from the center, each gives the way of the points on its side
+const IRIS = {
+    rectangle: ['right', 'left', 'top', 'bottom'],
+    diamond: ['top left', 'top right', 'bottom right', 'bottom left'],
+};
+const CLOCK = { clockwiseTwelve: 0, clockwiseThree: 90, clockwiseSix: 180, clockwiseNine: 270 };
+
+/// snakeWipe: the squares in the order the snake takes them, [column, row]; snakePath() of the core
+function snakePath(subtype, columns, rows) {
+    const path = [];
+    if (subtype.endsWith('Diagonal')) {
+        for (let diagonal = 0; diagonal < columns + rows - 1; ++diagonal)
+            for (let i = 0; i <= diagonal; ++i) {
+                const row = diagonal % 2 === 0 ? diagonal - i : i;
+                if (row < rows && diagonal - row < columns)
+                    path.push([diagonal - row, row]);
+            }
+        return path.map(([column, row]) => [subtype.includes('Right') ? columns - 1 - column : column,
+            subtype.startsWith('bottom') ? rows - 1 - row : row]);
+    }
+    const vertical = subtype === 'topLeftVertical';
+    const [lines, length] = vertical ? [columns, rows] : [rows, columns];
+    for (let line = 0; line < lines; ++line)
+        for (let i = 0; i < length; ++i) {
+            const at = line % 2 === 0 ? i : length - 1 - i;
+            path.push(vertical ? [line, at] : [at, line]);
+        }
+    return path;
+}
+
+/// irisWipe, clockWipe, snakeWipe: returns (share) => the style of the mask when that share of the way is done. The core
+/// has a picture for them (wipeMap()), but a web page can only be masked with CSS here.
+function maskOf(element, wipe, edge, out) {
+    const [subtype, reverse] = wipe.split(' ');
+    if (subtype in CLOCK || subtype in IRIS)
+        edge = Math.max(edge, 0.01); // never quite hard: smooth slanted edges
+    const black = (opacity) => `rgba(0, 0, 0, ${Math.round(opacity * 1000) / 1000})`;
+    /// opacity of a point that changes at time (0 to 1)
+    const opacity = (time, share) => {
+        const left = share * (1 + edge) - time;
+        const fresh = left <= 0 ? 0 : left >= edge ? 1 : left / edge;
+        return out ? 1 - fresh : fresh;
+    };
+    /// color stops along the way, 0 to 1 without reverse, for a gradient that begins at from; place: way → CSS
+    const stops = (share, from, place) => {
+        const time = (way) => (reverse ? 1 - way : way);
+        const front = share * (1 + edge);
+        const bends = [time(front - edge), time(front)].filter((way) => way > from && way < 1);
+        return [from, ...bends.sort((a, b) => a - b), 1]
+            .map((way) => `${black(opacity(time(way), share))} ${place(way)}`).join(', ');
+    };
+
+    if (subtype in CLOCK)
+        return (share) => ({ image: `conic-gradient(from ${CLOCK[subtype]}deg, ${stops(share, 0, (way) => `${way * 360}deg`)})` });
+
+    if (subtype in IRIS) {
+        // the old one is left outside of the shape: all sides together, the inside: what all sides have in common
+        const inside = out === (reverse !== undefined);
+        const composite = ['source-in', 'source-in', 'source-in', 'source-over'].join(', ');
+        return (share) => {
+            // the way begins in the center, the half of the gradient before it belongs to the other side
+            const line = stops(share, 0, (way) => `${50 + way * 50}%`);
+            return {
+                image: IRIS[subtype].map((side) => `linear-gradient(to ${side}, ${black(inside ? 1 : 0)} 50%, ${line})`).join(', '),
+                composite: inside ? composite : 'source-over',
+            };
+        };
+    }
+
+    const wide = element.clientWidth >= element.clientHeight;
+    const [long, short] = wide ? [element.clientWidth, element.clientHeight] : [element.clientHeight, element.clientWidth];
+    const length = Math.min(Math.max(Math.round(8 * long / Math.max(short, 1)), 8), 64);
+    const times = Array.from({ length: 8 }, () => []);
+    const path = snakePath(subtype, wide ? length : 8, wide ? 8 : length);
+    path.forEach(([column, row], i) => {
+        times[wide ? row : column][wide ? column : row] = (reverse ? path.length - 1 - i : i) / path.length;
+    });
+    // a gradient with hard steps for each of the 8 lines
+    const positions = times.map((_, line) => (wide ? `0% ${line / 7 * 100}%` : `${line / 7 * 100}% 0%`)).join(', ');
+    return (share) => ({
+        image: times.map((line) => `linear-gradient(to ${wide ? 'right' : 'bottom'}, ` + line.map((time, i) => {
+            const color = black(opacity(time, share));
+            return `${color} ${i / length * 100}%, ${color} ${(i + 1) / length * 100}%`;
+        }).join(', ') + ')').join(', '),
+        size: wide ? '100% 12.5%' : '12.5% 100%',
+        position: positions,
+    });
+}
+
+/// Calls step(progress) in every frame until animation has ended or is cancelled
+function follow(animation, step) {
+    const { progress } = animation.effect.getComputedTiming();
+    if (progress === null) // cancelled
+        return;
+    step(progress);
+    if (progress < 1)
+        requestAnimationFrame(() => follow(animation, step));
+}
+
+/// Runs a wipe over element, out: it is cut off behind the edge, else before it. edge: width of the soft edge as
 /// share of the element, 0 = hard. The returned animation leaves the element as it is at its end; unwipe() after it.
 function wipeOver(element, wipe, edge, out, duration) {
     const timing = { duration, easing: 'ease-in-out', fill: 'forwards' };
+    if (!isBar(wipe)) {
+        const mask = maskOf(element, wipe, edge, out);
+        const animation = element.animate([], timing);
+        follow(animation, (share) => {
+            const { image, size = '100% 100%', position = '0% 0%', composite = 'source-over' } = mask(share);
+            element.style.webkitMaskImage = image;
+            element.style.webkitMaskSize = size;
+            element.style.webkitMaskPosition = position;
+            element.style.webkitMaskRepeat = 'no-repeat';
+            element.style.webkitMaskComposite = composite;
+        });
+        return animation;
+    }
     if (!(edge > 0))
         return element.animate(out ? [{ clipPath: 'inset(0)' }, { clipPath: WIPED[wipe] }]
             : [{ clipPath: NOT_YET[wipe] }, { clipPath: 'inset(0)' }], timing);
@@ -50,16 +164,10 @@ function wipeOver(element, wipe, edge, out, duration) {
     element.style.webkitMaskRepeat = 'no-repeat';
     // animate() does not take a -webkit- property: the empty animation gives the time, each frame sets the place
     const animation = element.animate([], timing);
-    const step = () => {
-        const { progress } = animation.effect.getComputedTiming();
-        if (progress === null) // cancelled
-            return;
+    follow(animation, (progress) => {
         const percent = 100 * (reverse ? progress : 1 - progress);
         element.style.webkitMaskPosition = across ? `${percent}% 0%` : `0% ${percent}%`;
-        if (progress < 1)
-            requestAnimationFrame(step);
-    };
-    step();
+    });
     return animation;
 }
 
@@ -68,6 +176,7 @@ function unwipe(element) {
     element.style.webkitMaskSize = '';
     element.style.webkitMaskRepeat = '';
     element.style.webkitMaskPosition = '';
+    element.style.webkitMaskComposite = '';
 }
 
 class Media {
@@ -87,7 +196,7 @@ class Media {
     transOut;
     transInColor;    // '': crossfade
     transOutColor;
-    transInWipe;     // key of WIPED, '': crossfade
+    transInWipe;     // Media::trans_in_wipe of the core, '': crossfade
     transOutWipe;
     transInEdge;     // soft edge of the wipe as share of the region, 0: hard
     transOutEdge;
@@ -97,7 +206,7 @@ class Media {
 
     #url = null;
     #fade = null; // the animation of fadeOut()
-    #entering = null; // the barWipe of fadeIn()
+    #entering = null; // the wipe of fadeIn()
     #done = false; // one end per run, none after the stop
     #reports;
 
@@ -241,7 +350,7 @@ class Media {
         unwipe(this.element);
     }
 
-    /// wipe: key of WIPED, '' = gets transparent; edge: soft edge of the wipe; done: afterwards; the element is opaque and whole again then
+    /// wipe: '' = gets transparent; edge: soft edge of the wipe; done: afterwards; the element is opaque and whole again then
     fadeOut(duration, wipe, edge, done) {
         this.#entered();
         this.fading = true;

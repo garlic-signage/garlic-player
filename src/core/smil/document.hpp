@@ -23,7 +23,6 @@
 #include <map>
 #include <optional>
 #include <string>
-#include <string_view>
 #include <variant>
 #include <vector>
 
@@ -79,14 +78,6 @@ namespace garlic::core::smil
         std::vector<Subscription> subscriptions;
         std::map<std::string, std::string, std::less<>> placeholders; // <state><data>: "{name}" → path
     };
-
-    /// The soft edge of a barWipe as share of the width or height of the region, whichever the edge crosses.
-    inline double wipeEdge(int border, std::string_view wipe, const Region &region, const RootLayout &root)
-    {
-        bool   across = wipe == "leftToRight" || wipe == "rightToLeft";
-        double length = across ? region.width * root.width : region.height * root.height;
-        return length > 0 ? border / length : 0;
-    }
 
     // ------------------------------------------------------------------ timing
 
@@ -252,7 +243,8 @@ namespace garlic::core::smil
         std::chrono::milliseconds trans_out{0};
         std::string               trans_in_color;  // fadeFromColor: out of this color; empty = crossfade
         std::string               trans_out_color; // fadeToColor: into this color; empty = crossfade
-        // barWipe: where its edge goes, leftToRight, rightToLeft, topToBottom or bottomToTop; empty = crossfade
+        // a wipe, empty = crossfade. barWipe: where its edge goes, leftToRight, rightToLeft, topToBottom or bottomToTop;
+        // irisWipe, clockWipe, snakeWipe: the subtype, with " reverse" behind it for the other direction; wipe.hpp
         std::string trans_in_wipe;
         std::string trans_out_wipe;
         int         trans_in_border  = 0; // width of a soft edge in pixels of the root layout, 0 = hard; wipeEdge()

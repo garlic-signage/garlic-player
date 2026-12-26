@@ -27,6 +27,7 @@
 #include "downloader/curl_transport.hpp"
 #include "player_runtime/threaded_runtime.hpp"
 #include "smil/document.hpp"
+#include "smil/wipe.hpp"
 
 #include <android/log.h>
 #include <jni.h>
@@ -398,6 +399,19 @@ extern "C"
                                                                                      jlong id)
     {
         post(handle, [id](PlayerRuntimeApi &api) { api.mediaFinished(static_cast<smil::InstanceId>(id)); });
+    }
+
+    /// smil::wipeMap(): width, height, then the times
+    JNIEXPORT jcharArray JNICALL Java_com_sagiadinos_garlic_player_NativeCore_wipeMap(JNIEnv *env, jclass, jstring wipe,
+                                                                                     jdouble aspect)
+    {
+        smil::WipeMap      map = smil::wipeMap(text(env, wipe), aspect);
+        std::vector<jchar> values{static_cast<jchar>(map.width), static_cast<jchar>(map.height)};
+        values.insert(values.end(), map.time.begin(), map.time.end());
+        jcharArray result = env->NewCharArray(static_cast<jsize>(values.size()));
+        if (result != nullptr)
+            env->SetCharArrayRegion(result, 0, static_cast<jsize>(values.size()), values.data());
+        return result;
     }
 
     JNIEXPORT void JNICALL Java_com_sagiadinos_garlic_player_NativeCore_mediaTimeLeft(JNIEnv *, jclass, jlong handle,

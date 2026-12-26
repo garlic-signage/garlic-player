@@ -86,6 +86,7 @@ namespace player
         if (root_background != nullptr)
             SDL_DestroyTexture(root_background);
         canvas.reset();
+        wipe_mask.reset();
 #ifdef PLAYER_SDL_WITH_MPV
         shutdownMpv();
 #endif
@@ -113,6 +114,7 @@ namespace player
         if (!opened)
             return std::unexpected(opened.error());
         canvas = std::move(*opened);
+        wipe_mask = std::make_unique<WipeMask>();
         SDL_ShowWindow(window);
         setMode(start_mode, screen);
         return {};
@@ -630,6 +632,21 @@ namespace player
         }
         SDL_Rect clip;
         SDL_GetRenderClipRect(renderer, &clip);
+        if (!smil::isBarWipe(media.fade->wipe))
+        {
+            Media::Fade &fade = *media.fade;
+            if (fade.map.time.empty())
+                fade.map = smil::wipeMap(fade.wipe, area.w / area.h);
+            SDL_FRect inside{area.x - static_cast<float>(clip.x), area.y - static_cast<float>(clip.y), area.w, area.h};
+            if (!wipe_mask->draw(*renderer, clip, fade.map, fade.share, fade.edge, fade.out,
+                                 [&] { drawWithTint(media, inside); }))
+            {
+                media.opacity = fade.out ? 1 - fade.share : fade.share; // the renderer cannot do it: crossfade
+                drawWithTint(media, area);
+                media.opacity = 1;
+            }
+            return;
+        }
         for (const WipeBand &band : wipeBands(clip, media.fade->wipe, media.fade->edge, media.fade->share, media.fade->out))
         {
             SDL_SetRenderClipRect(renderer, &band.area);
