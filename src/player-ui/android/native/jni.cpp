@@ -306,12 +306,15 @@ namespace
                 {
                     if (index >= definitions.size())
                         continue;
-                    const smil::Region &region = definitions[index];
+                    const smil::Region     &region = definitions[index];
+                    const smil::RootLayout &root   = layout.document->head.root_layout;
                     regions.push_back(
                         {{"index", index},
                          {"fit", lower(media.fit.empty() ? region.fit : media.fit)},
                          {"align", lower(media.media_align.empty() ? region.media_align : media.media_align)},
-                         {"volume", volumeOf(media.sound_level.empty() ? region.sound_level : media.sound_level)}});
+                         {"volume", volumeOf(media.sound_level.empty() ? region.sound_level : media.sound_level)},
+                         {"transInEdge", smil::wipeEdge(media.trans_in_border, media.trans_in_wipe, region, root)},
+                         {"transOutEdge", smil::wipeEdge(media.trans_out_border, media.trans_out_wipe, region, root)}});
                 }
                 return {{"type", "start"},
                         {"id", command.id},

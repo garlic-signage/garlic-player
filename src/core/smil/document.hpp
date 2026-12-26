@@ -23,6 +23,7 @@
 #include <map>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <variant>
 #include <vector>
 
@@ -78,6 +79,14 @@ namespace garlic::core::smil
         std::vector<Subscription> subscriptions;
         std::map<std::string, std::string, std::less<>> placeholders; // <state><data>: "{name}" → path
     };
+
+    /// The soft edge of a barWipe as share of the width or height of the region, whichever the edge crosses.
+    inline double wipeEdge(int border, std::string_view wipe, const Region &region, const RootLayout &root)
+    {
+        bool   across = wipe == "leftToRight" || wipe == "rightToLeft";
+        double length = across ? region.width * root.width : region.height * root.height;
+        return length > 0 ? border / length : 0;
+    }
 
     // ------------------------------------------------------------------ timing
 
@@ -246,6 +255,8 @@ namespace garlic::core::smil
         // barWipe: where its edge goes, leftToRight, rightToLeft, topToBottom or bottomToTop; empty = crossfade
         std::string trans_in_wipe;
         std::string trans_out_wipe;
+        int         trans_in_border  = 0; // width of a soft edge in pixels of the root layout, 0 = hard; wipeEdge()
+        int         trans_out_border = 0;
 
         // from <param name="…" value="…">
         std::string  log_content_id; // logContentId: contentId in the play log

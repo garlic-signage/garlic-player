@@ -545,6 +545,8 @@ public class GarlicActivity extends Activity implements Media.Reports
             medium.trans_out_color = event.isNull("transOutColor") ? null : (int) event.optLong("transOutColor");
             medium.trans_in_wipe   = event.optString("transInWipe");
             medium.trans_out_wipe  = event.optString("transOutWipe");
+            medium.trans_in_edge   = (float) definition.optDouble("transInEdge", 0);
+            medium.trans_out_edge  = (float) definition.optDouble("transOutEdge", 0);
             region.add(medium);
             medium.start();
         }

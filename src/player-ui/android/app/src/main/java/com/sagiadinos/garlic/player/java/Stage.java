@@ -20,6 +20,7 @@ package com.sagiadinos.garlic.player.java;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Shader;
 import android.graphics.drawable.BitmapDrawable;
@@ -73,6 +74,18 @@ final class Stage extends FrameLayout
             repeat    = definition.optString("repeat");
             setClipChildren(true);
             setBackground(background(color, definition.optString("image"), repeat));
+        }
+
+        @Override
+        protected boolean drawChild(Canvas canvas, View child, long time)
+        {
+            for (Media medium : media)
+            {
+                Wipe wipe = medium.wipeOf(child);
+                if (wipe != null)
+                    return wipe.draw(canvas, () -> super.drawChild(canvas, child, time));
+            }
+            return super.drawChild(canvas, child, time);
         }
 
         void add(Media medium)
@@ -176,7 +189,7 @@ final class Stage extends FrameLayout
                         if (medium.fadesToColor() && !medium.colored)
                             medium.fadeToColor(this::settle);
                         else if (medium.trans_out > 0 && !medium.fadesToColor())
-                            medium.fadeOut(medium.trans_out, medium.trans_out_wipe, () -> faded(medium));
+                            medium.fadeOut(medium.trans_out, medium.trans_out_wipe, medium.trans_out_edge, () -> faded(medium));
                         else
                             remove(medium.id);
                     }
@@ -193,7 +206,8 @@ final class Stage extends FrameLayout
                     if (medium == cover && !introduce && medium.leaving && medium.fadesToColor() && !medium.colored)
                         medium.fadeToColor(this::settle); // covered when it is done
                     else if (medium == cover && duration > 0)
-                        medium.fadeOut(duration, introduce ? top.trans_in_wipe : medium.trans_out_wipe, () -> faded(medium));
+                        medium.fadeOut(duration, introduce ? top.trans_in_wipe : medium.trans_out_wipe,
+                                       introduce ? top.trans_in_edge : medium.trans_out_edge, () -> faded(medium));
                     else
                         medium.covered = true;
                 }

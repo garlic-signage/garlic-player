@@ -17,16 +17,12 @@
 */
 package com.sagiadinos.garlic.player.java;
 
-import android.animation.Animator;
-import android.animation.AnimatorListenerAdapter;
-import android.animation.ValueAnimator;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.Color;
-import android.graphics.Rect;
 import android.media.MediaPlayer;
 import android.net.Uri;
 import android.os.Handler;
@@ -37,7 +33,6 @@ import android.view.SurfaceHolder;
 import android.view.SurfaceView;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.animation.LinearInterpolator;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -88,11 +83,13 @@ abstract class Media
     Integer       trans_out_color;
     String        trans_in_wipe  = ""; // barWipe: leftToRight, rightToLeft, topToBottom, bottomToTop; "": crossfade
     String        trans_out_wipe = "";
+    float         trans_in_edge;  // soft edge of the wipe as share of the region, 0: hard
+    float         trans_out_edge;
     View          tint;    // fadeToColor, fadeFromColor: the color over the medium; the region adds it
     boolean       tinting; // fades into the color of its transOut
     boolean       colored; // has done so: nothing but the color is visible
-    private View     fading_view;
-    private Animator wiping;
+    private View    fading_view;
+    private Wipe    wiping;
     private boolean done;
 
     Media(long id, String kind, String label, boolean primary, Reports reports)
@@ -178,66 +175,32 @@ abstract class Media
             return;
         }
         view().setAlpha(1);
-        wipe(view(), trans_in_wipe, false, trans_in, () -> {});
+        cancelWipe();
+        wiping = new Wipe(view(), trans_in_wipe, trans_in_edge, false, trans_in, this::cancelWipe);
     }
 
-    /**
-     * barWipe: an edge goes over the view, which is cut off behind it (out) or before it. Nothing under the view is
-     * touched, so a video plays there as usual.
-     */
-    private void wipe(View view, String wipe, boolean out, long duration, Runnable done)
-    {
-        cancelWipe(view);
-        ValueAnimator animator = ValueAnimator.ofFloat(0, 1);
-        animator.setInterpolator(new LinearInterpolator());
-        animator.setDuration(duration);
-        animator.addUpdateListener(animation ->
-            view.setClipBounds(wipePart(view.getWidth(), view.getHeight(), wipe, animation.getAnimatedFraction(), out)));
-        animator.addListener(new AnimatorListenerAdapter()
-        {
-            @Override
-            public void onAnimationEnd(Animator animation)
-            {
-                cancelWipe(view);
-                done.run();
-            }
-        });
-        wiping = animator;
-        view.setClipBounds(wipePart(view.getWidth(), view.getHeight(), wipe, 0, out));
-        animator.start();
-    }
-
-    private void cancelWipe(View view)
+    private void cancelWipe()
     {
         if (wiping != null)
-        {
-            wiping.removeAllListeners(); // cancel() would report the end
             wiping.cancel();
-        }
         wiping = null;
-        view.setClipBounds(null);
     }
 
-    /** The part the edge has gone over when share of its way is done, or the rest (wipePart of the sdl player) */
-    static Rect wipePart(int width, int height, String wipe, float share, boolean rest)
+    /** The barWipe that runs over this view of the medium, else null; the region draws the view with it */
+    Wipe wipeOf(View view)
     {
-        boolean across  = wipe.equals("leftToRight") || wipe.equals("rightToLeft");
-        boolean reverse = wipe.equals("rightToLeft") || wipe.equals("bottomToTop");
-        int     length  = across ? width : height;
-        int     done    = (int) (length * share);
-        int     size    = rest ? length - done : done;
-        int     start   = rest == reverse ? 0 : length - size;
-        return across ? new Rect(start, 0, start + size, height) : new Rect(0, start, width, start + size);
+        return wiping != null && wiping.view == view ? wiping : null;
     }
 
-    /** wipe: "" = gets transparent; done: afterwards; the view is opaque and whole again then */
-    void fadeOut(long duration, String wipe, Runnable done)
+    /** wipe: "" = gets transparent; edge: soft edge of the wipe; done: afterwards; the view is opaque and whole again then */
+    void fadeOut(long duration, String wipe, float edge, Runnable done)
     {
         fading      = true;
         fading_view = colored ? tint : view(); // the color covers the picture completely then, which is hidden
         if (!wipe.isEmpty())
         {
-            wipe(fading_view, wipe, true, duration, () -> {
+            cancelWipe();
+            wiping = new Wipe(fading_view, wipe, edge, true, duration, () -> {
                 cancelFade();
                 done.run();
             });
@@ -254,7 +217,7 @@ abstract class Media
         fading = false;
         fading_view.animate().withEndAction(null).cancel();
         fading_view.setAlpha(1);
-        cancelWipe(fading_view);
+        cancelWipe();
     }
 
     void firstPicture()

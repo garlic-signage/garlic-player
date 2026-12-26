@@ -376,6 +376,9 @@ namespace player
                     entry.set("fit", lower(media.fit.empty() ? region.fit : media.fit));
                     entry.set("align", lower(media.media_align.empty() ? region.media_align : media.media_align));
                     entry.set("volume", volumeOf(media.sound_level.empty() ? region.sound_level : media.sound_level));
+                    const smil::RootLayout &root = layout.document->head.root_layout;
+                    entry.set("transInEdge", smil::wipeEdge(media.trans_in_border, media.trans_in_wipe, region, root));
+                    entry.set("transOutEdge", smil::wipeEdge(media.trans_out_border, media.trans_out_wipe, region, root));
                     regions.call<void>("push", entry);
                 }
 

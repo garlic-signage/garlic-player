@@ -623,16 +623,20 @@ namespace player
     /// The medium and the color over it (fadeToColor, fadeFromColor)
     void PlayerWindow::drawMedia(Media &media, const SDL_FRect &area)
     {
+        if (!media.fade || media.fade->wipe.empty())
+        {
+            drawWithTint(media, area);
+            return;
+        }
         SDL_Rect clip;
         SDL_GetRenderClipRect(renderer, &clip);
-        if (media.fade && !media.fade->wipe.empty())
+        for (const WipeBand &band : wipeBands(clip, media.fade->wipe, media.fade->edge, media.fade->share, media.fade->out))
         {
-            SDL_Rect part = wipePart(clip, media.fade->wipe, media.fade->share, media.fade->out);
-            if (part.w <= 0 || part.h <= 0)
-                return;
-            SDL_SetRenderClipRect(renderer, &part);
+            SDL_SetRenderClipRect(renderer, &band.area);
+            media.opacity = band.opacity;
+            drawWithTint(media, area);
         }
-        drawWithTint(media, area);
+        media.opacity = 1;
         SDL_SetRenderClipRect(renderer, &clip);
     }
 
@@ -669,13 +673,15 @@ namespace player
     {
         std::vector<Media *> gone;
         auto                 now     = Clock::now();
-        auto                 fadeOut = [&](Media &media, std::chrono::milliseconds duration, const std::string &wipe)
-        { media.fade = Media::Fade{true, now, duration, wipe}; };
+        auto                 fadeOut = [&](Media &media, std::chrono::milliseconds duration, const std::string &wipe, float edge)
+        { media.fade = Media::Fade{true, now, duration, wipe, edge}; };
 
         for (Region &region : regions)
         {
             if (region.stack.empty())
                 continue;
+            auto edge = [&](int border, const std::string &wipe)
+            { return static_cast<float>(smil::wipeEdge(border, wipe, *region.definition, layout.document->head.root_layout)); };
             for (Media *media : region.stack) // the opacity of now
             {
                 if (media->tint_fade)
@@ -700,7 +706,7 @@ namespace player
                 float share = std::chrono::duration<float>(now - media->fade->begin) / media->fade->duration;
                 if (share < 1)
                 {
-                    media->fade->share = share;
+                    media->fade->share = share * share * (3 - 2 * share); // a wipe starts and stops gently
                     if (media->fade->wipe.empty())
                         media->opacity = media->fade->out ? 1 - share : share;
                     continue;
@@ -740,7 +746,8 @@ namespace player
                         if (media->fadesToColor() && !media->colored)
                             media->fadeToColor(now);
                         else if (media->transOut().count() > 0 && !media->fadesToColor())
-                            fadeOut(*media, media->transOut(), media->transOutWipe());
+                            fadeOut(*media, media->transOut(), media->transOutWipe(),
+                                    edge(media->transOutBorder(), media->transOutWipe()));
                         else
                             gone.push_back(media);
                         dirty = true;
@@ -758,7 +765,9 @@ namespace player
                     if (media == cover && !introduce && media->leaving && media->fadesToColor() && !media->colored)
                         media->fadeToColor(now); // covered when it is done
                     else if (media == cover && duration.count() > 0)
-                        fadeOut(*media, duration, introduce ? top->transInWipe() : media->transOutWipe());
+                        fadeOut(*media, duration, introduce ? top->transInWipe() : media->transOutWipe(),
+                                introduce ? edge(top->transInBorder(), top->transInWipe())
+                                          : edge(media->transOutBorder(), media->transOutWipe()));
                     else
                         media->covered = true;
                     dirty = true;
@@ -774,7 +783,8 @@ namespace player
                 bool from_background = top->transIn().count() > 0 && cover == nullptr && !top->frozen &&
                                        !top->fadesFromColor();
                 if (from_background)
-                    top->fade = Media::Fade{false, now, top->transIn(), top->transInWipe()};
+                    top->fade = Media::Fade{false, now, top->transIn(), top->transInWipe(),
+                                            edge(top->transInBorder(), top->transInWipe())};
                 top->opacity = from_background && top->transInWipe().empty() ? 0 : 1;
                 dirty = true;
             }
@@ -1190,8 +1200,13 @@ namespace player
             const smil::RootLayout &root = layout.document->head.root_layout;
             drawBackground(root_background, root.background_color, root.background_repeat, whole);
         }
+        bool in_transition = std::ranges::any_of(
+            regions, [](const Region &region)
+            { return std::ranges::any_of(region.stack, [](const Media *media) { return media->fade || media->tint_fade; }); });
         for (Region &region : regions)
         {
+            for (Media *media : region.stack)
+                media->in_transition = in_transition;
             SDL_FRect area = regionArea(*region.definition);
             SDL_Rect  clip{static_cast<int>(area.x), static_cast<int>(area.y), static_cast<int>(area.w),
                            static_cast<int>(area.h)};

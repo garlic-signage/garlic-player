@@ -576,8 +576,12 @@ namespace player
                 InMpvContext     in_mpv(target);
                 mpv_opengl_fbo   fbo{static_cast<int>(framebuffer), frame_width, frame_height, 0};
                 int              flip     = 0;
+                // mpv waits here until the time of the frame, up to 50 ms: a transition would run only as fast as the
+                // video. Without the wait the frames come a little early, too little to be seen or heard
+                int              wait     = in_transition ? 0 : 1;
                 mpv_render_param params[] = {{MPV_RENDER_PARAM_OPENGL_FBO, &fbo},
                                              {MPV_RENDER_PARAM_FLIP_Y, &flip},
+                                             {MPV_RENDER_PARAM_BLOCK_FOR_TARGET_TIME, &wait},
                                              {MPV_RENDER_PARAM_INVALID, nullptr}};
                 fences().last_fence = nullptr;
                 mpv_render_context_render(render, params);

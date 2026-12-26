@@ -21,6 +21,7 @@
 #include <SDL3/SDL_rect.h>
 
 #include <string>
+#include <vector>
 
 namespace player
 {
@@ -33,11 +34,18 @@ namespace player
     SDL_FRect place(const SDL_FRect &area, float width, float height, const std::string &fit,
                     const std::string &media_align);
 
+    struct WipeBand
+    {
+            SDL_Rect area;
+            float    opacity;
+    };
+
     /**
-     * barWipe: the part of area an edge has gone over when share (0 to 1) of its way is done, or the rest of area.
-     * wipe: leftToRight, rightToLeft, topToBottom, bottomToTop. Both parts together are always the whole area.
+     * barWipe: how a medium is drawn when share (0 to 1) of the way is done: the bands of area in which it is visible.
+     * out: it is cut off behind the edge, else before it. wipe: leftToRight, rightToLeft, topToBottom, bottomToTop;
+     * edge: width of the soft edge as share of area, 0 = hard; it becomes narrow bands of rising opacity.
      */
-    SDL_Rect wipePart(const SDL_Rect &area, const std::string &wipe, float share, bool rest);
+    std::vector<WipeBand> wipeBands(const SDL_Rect &area, const std::string &wipe, float edge, float share, bool out);
 }
 
 #endif // PLAYER_UI_SDL_PLACE_HPP

@@ -304,13 +304,15 @@ in the region shows its first picture; that is what avoids the black flash.
 ```
 
 The parser puts the `dur` of the `<transition>` (1 s if missing) into `Media::trans_in` and `trans_out`; 0 means none.
-`transIn`/`transOut` may be a list (`wipe;fade`), the first existing id counts.
+`transIn`/`transOut` may be a list (`star;fade`): the first one with a type and subtype from the table counts, as in
+SMIL. If there is none, the first with a known type is played with the default subtype of that type (also SMIL), else
+the first existing id as crossfade (SMIL: no transition).
 
 | `<transition>`                                  | Played as                                                    |
 |-------------------------------------------------|--------------------------------------------------------------|
 | `type="fade"`, `subtype="fadeToColor"` or `"fadeFromColor"`, `fadeColor` (black if missing) | through a color: `transIn` out of it, `transOut` into it (`trans_in_color`, `trans_out_color`) |
 | `type="barWipe"`, `subtype="leftToRight"` (default) or `"topToBottom"`, `direction="reverse"` for the other way | wipe: a straight edge goes over the region (`trans_in_wipe`, `trans_out_wipe`: `leftToRight`, `rightToLeft`, `topToBottom`, `bottomToTop`) |
-| everything else                                 | crossfade                                                    |
+| any other `type`                                | crossfade                                                    |
 
 ### Crossfade and wipe
 
@@ -328,7 +330,10 @@ The players fade or wipe, always with the still image of the ended medium, so on
 - For `transOut` the engine sends `FreezeMedia` also without `fill`, and the `StopMedia` in the same `poll()`.
 - The fade starts with the first picture of the new medium, so its loading time does not shorten it.
 - `barWipe` runs in the same situations. Instead of getting transparent, the still image is cut off behind the edge, so
-  it works over a running video, an image and a web page alike.
+  it works over a running video, an image and a web page alike. The edge starts and stops gently.
+- `borderWidth="300" borderColor="blend"` makes the edge soft: over 300 pixels (of the root layout) the old picture
+  blends into the new one (`trans_in_border`, `trans_out_border`; `wipeEdge()` as share of the region for the players).
+  Without them it is hard, the default of SMIL; a border in a color is not supported.
 
 ### Through a color
 

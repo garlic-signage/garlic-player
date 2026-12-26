@@ -304,7 +304,7 @@ TEST_CASE("fadeToColor, fadeFromColor: the color, black if missing; not for othe
     CHECK(media(1).trans_out == 1s);
 }
 
-TEST_CASE("barWipe: where the edge goes; an unknown subtype is a crossfade")
+TEST_CASE("barWipe: where the edge goes; an unknown subtype is the default one")
 {
     auto document = parse(R"(<smil><head>
         <transition xml:id="default" type="barWipe" dur="2s"/>
@@ -324,9 +324,52 @@ TEST_CASE("barWipe: where the edge goes; an unknown subtype is a crossfade")
     CHECK(media(0).trans_out_wipe == "rightToLeft");
     CHECK(media(1).trans_in_wipe == "topToBottom");
     CHECK(media(1).trans_out_wipe == "bottomToTop");
-    CHECK(media(2).trans_in_wipe.empty());
+    CHECK(media(2).trans_in_wipe == "leftToRight");
     CHECK(media(2).trans_in == 1s);
     CHECK(media(2).trans_out_wipe.empty());
+}
+
+TEST_CASE("transIn as list: the first transition the players know")
+{
+    auto wipe = [](const std::string &list)
+    {
+        auto document = parse(R"(<smil><head>
+            <transition xml:id="star" type="starWipe" dur="2s"/>
+            <transition xml:id="odd" type="barWipe" subtype="diagonal" direction="reverse" dur="3s"/>
+            <transition xml:id="down" type="barWipe" subtype="topToBottom" dur="4s"/>
+            <transition xml:id="fade" type="fade" dur="5s"/></head><body>
+            <img src="1" dur="9s" transIn=")" + list + R"("/></body></smil>)");
+        REQUIRE(document.has_value());
+        const auto &media = std::get<Media>(document->body.children.at(0));
+        return std::format("{} {}", media.trans_in.count() / 1000, media.trans_in_wipe);
+    };
+    CHECK(wipe("star;down;fade") == "4 topToBottom");
+    CHECK(wipe("star; fade ;down") == "5 ");
+    CHECK(wipe("odd;down") == "4 topToBottom");     // an unknown subtype: the next one
+    CHECK(wipe("star;odd") == "3 rightToLeft");     // nothing better: the default subtype
+    CHECK(wipe("nothing;star") == "2 ");            // no known type: crossfade
+    CHECK(wipe("nothing") == "0 ");
+}
+
+TEST_CASE("barWipe: borderWidth with borderColor blend is a soft edge")
+{
+    auto document = parse(R"(<smil><head><layout><root-layout width="1000" height="500"/>
+        <region regionName="r" left="0" top="0" width="500" height="500"/></layout>
+        <transition xml:id="soft" type="barWipe" borderWidth="100" borderColor="blend"/>
+        <transition xml:id="down" type="barWipe" subtype="topToBottom" borderWidth="100" borderColor="blend"/>
+        <transition xml:id="red" type="barWipe" borderWidth="100" borderColor="red"/>
+        <transition xml:id="bad" type="barWipe" borderWidth="-5" borderColor="blend"/></head><body>
+        <img src="1" dur="1s" transIn="soft" transOut="down"/>
+        <img src="2" dur="1s" transIn="red" transOut="bad"/></body></smil>)");
+    REQUIRE(document.has_value());
+    auto        media = [&](std::size_t i) { return std::get<Media>(document->body.children.at(i)); };
+    const auto &head  = document->head;
+    CHECK(media(0).trans_in_border == 100);
+    CHECK(media(1).trans_in_border == 0);
+    CHECK(media(1).trans_out_border == 0);
+    CHECK(wipeEdge(100, media(0).trans_in_wipe, head.regions.at(0), head.root_layout) == doctest::Approx(0.2));
+    CHECK(wipeEdge(100, media(0).trans_out_wipe, head.regions.at(0), head.root_layout) == doctest::Approx(0.2));
+    CHECK(wipeEdge(100, "leftToRight", Region{}, head.root_layout) == doctest::Approx(0.1));
 }
 
 TEST_CASE("barWipe: transOut keeps the last picture, no fadeOut before the end")

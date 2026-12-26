@@ -18,6 +18,7 @@
 #include "place.hpp"
 
 #include <algorithm>
+#include <cmath>
 
 namespace player
 {
@@ -75,17 +76,40 @@ namespace player
         return {area.x + (area.w - w) * fx, area.y + (area.h - h) * fy, w, h};
     }
 
-    SDL_Rect wipePart(const SDL_Rect &area, const std::string &wipe, float share, bool rest)
+    std::vector<WipeBand> wipeBands(const SDL_Rect &area, const std::string &wipe, float edge, float share, bool out)
     {
-        bool     across   = wipe == "leftToRight" || wipe == "rightToLeft";
-        bool     reverse  = wipe == "rightToLeft" || wipe == "bottomToTop";
-        int      length   = across ? area.w : area.h;
-        int      done     = static_cast<int>(static_cast<float>(length) * std::clamp(share, 0.0F, 1.0F));
-        int      size     = rest ? length - done : done;
-        int      start    = rest == reverse ? 0 : length - size; // the edge starts at 0, reverse at the other end
-        SDL_Rect part     = area;
-        (across ? part.x : part.y) += start;
-        (across ? part.w : part.h) = size;
-        return part;
+        constexpr int max_bands = 64;
+
+        std::vector<WipeBand> bands;
+        bool across  = wipe == "leftToRight" || wipe == "rightToLeft";
+        bool reverse = wipe == "rightToLeft" || wipe == "bottomToTop";
+        int  length  = across ? area.w : area.h;
+        auto add     = [&](int from, int to, float opacity) // on the way of the edge
+        {
+            if (to <= from || opacity <= 0)
+                return;
+            WipeBand band{area, opacity};
+            (across ? band.area.x : band.area.y) += reverse ? length - to : from;
+            (across ? band.area.w : band.area.h) = to - from;
+            bands.push_back(band);
+        };
+        float soft  = std::max(edge, 0.0F) * static_cast<float>(length);
+        float front = std::clamp(share, 0.0F, 1.0F) * (static_cast<float>(length) + soft);
+        int   first = std::clamp(static_cast<int>(std::lround(front - soft)), 0, length); // of the soft edge
+        int   last  = std::clamp(static_cast<int>(std::lround(front)), 0, length);
+
+        if (!out)
+            add(0, first, 1);
+        int count = std::min(last - first, max_bands);
+        for (int i = 0; i < count; ++i)
+        {
+            int   from    = first + (last - first) * i / count;
+            int   to      = first + (last - first) * (i + 1) / count;
+            float reached = std::clamp((front - static_cast<float>(from + to) / 2) / std::max(soft, 1.0F), 0.0F, 1.0F);
+            add(from, to, out ? 1 - reached : reached);
+        }
+        if (out)
+            add(last, length, 1);
+        return bands;
     }
 }

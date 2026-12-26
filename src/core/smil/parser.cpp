@@ -736,6 +736,9 @@ namespace garlic::core::smil
                     std::chrono::milliseconds dur{0};
                     std::string               color; // fadeToColor, fadeFromColor
                     std::string               wipe;  // barWipe: where the edge goes; both empty = crossfade
+                    int                       border = 0; // barWipe: width of the soft edge
+                    bool                      known_type    = false;
+                    bool                      known_subtype = false; // or none given: the default one
                 };
                 std::map<std::string, Transition, std::less<>> transitions; // <transition> by id
 
@@ -780,7 +783,10 @@ namespace garlic::core::smil
                  * <transition xml:id="black" type="fade" subtype="fadeToColor" fadeColor="black"/>, the same with
                  * fadeFromColor; black if missing.
                  * <transition xml:id="wipe" type="barWipe" subtype="leftToRight" direction="reverse"/>, the same with
-                 * topToBottom; leftToRight and direction="forward" if missing. Every other type and subtype is played as crossfade.
+                 * topToBottom; leftToRight and direction="forward" if missing. With
+                 * borderWidth="300" borderColor="blend" its edge is soft, 300 pixels wide; a border in a color is not
+                 * supported, the edge is hard then. An unknown subtype is played as the default one of its type, an
+                 * unknown type as crossfade, but see parseTransitionList().
                  */
                 void parseTransition(const xmlNode *node)
                 {
@@ -789,31 +795,51 @@ namespace garlic::core::smil
                     transition.dur = dur ? std::max(parseClockValue(*dur), std::chrono::milliseconds(0))
                                          : std::chrono::seconds(1);
                     auto subtype   = attribute(node, "subtype");
-                    if (attribute(node, "type") == "fade" && (subtype == "fadeToColor" || subtype == "fadeFromColor"))
+                    auto type      = attribute(node, "type");
+                    if (type == "fade")
                     {
-                        transition.color = attribute(node, "fadeColor").value_or("");
-                        if (transition.color.empty())
+                        bool color               = subtype == "fadeToColor" || subtype == "fadeFromColor";
+                        transition.known_type    = true;
+                        transition.known_subtype = !subtype || subtype == "crossfade" || color;
+                        if (color)
+                            transition.color = attribute(node, "fadeColor").value_or("");
+                        if (color && transition.color.empty())
                             transition.color = "black";
                     }
-                    if (attribute(node, "type") == "barWipe")
+                    if (type == "barWipe")
                     {
-                        bool reverse = attribute(node, "direction") == "reverse";
-                        if (!subtype || subtype == "leftToRight")
-                            transition.wipe = reverse ? "rightToLeft" : "leftToRight";
-                        else if (subtype == "topToBottom")
+                        bool reverse             = attribute(node, "direction") == "reverse";
+                        bool down                = subtype == "topToBottom";
+                        transition.known_type    = true;
+                        transition.known_subtype = !subtype || subtype == "leftToRight" || down;
+                        if (down)
                             transition.wipe = reverse ? "bottomToTop" : "topToBottom";
+                        else
+                            transition.wipe = reverse ? "rightToLeft" : "leftToRight";
+                        if (attribute(node, "borderColor") == "blend")
+                            transition.border = std::max(toInt(attribute(node, "borderWidth").value_or("0")), 0);
                     }
                     transitions[parseId(node)] = std::move(transition);
                 }
 
-                /// transIn="fade", transOut="wipe;fade": the first transition of the list that exists; none: 0 s
+                /// transIn="fade", transOut="star;wipe;fade": the first transition of the list with a type and subtype
+                /// the players know (SMIL), else the first with a known type, else the first that exists; none: 0 s
                 Transition parseTransitionList(const xmlNode *node, const char *attribute_name) const
                 {
                     std::string value = attribute(node, attribute_name).value_or("");
+                    const Transition *best = nullptr;
                     for (auto id : split(value, ';'))
-                        if (auto found = transitions.find(trim(id)); found != transitions.end())
-                            return found->second;
-                    return {};
+                    {
+                        auto found = transitions.find(trim(id));
+                        if (found == transitions.end())
+                            continue;
+                        const Transition &transition = found->second;
+                        if (transition.known_type && transition.known_subtype)
+                            return transition;
+                        if (best == nullptr || (transition.known_type && !best->known_type))
+                            best = &transition;
+                    }
+                    return best != nullptr ? *best : Transition{};
                 }
 
                 void parseMeta(const xmlNode *node, Head &head)
@@ -1125,6 +1151,8 @@ namespace garlic::core::smil
                     media.trans_out_color = std::move(out.color);
                     media.trans_in_wipe   = std::move(in.wipe);
                     media.trans_out_wipe  = std::move(out.wipe);
+                    media.trans_in_border  = in.border;
+                    media.trans_out_border = out.border;
 
                     if (kind == MediaKind::Brush)
                         readAttribute(node, "color", media.color);

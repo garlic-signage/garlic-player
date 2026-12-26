@@ -19,8 +19,11 @@
 
 #include <doctest/doctest.h>
 
+#include <algorithm>
+#include <cmath>
+
 using player::place;
-using player::wipePart;
+using player::wipeBands;
 
 namespace
 {
@@ -58,24 +61,62 @@ TEST_CASE("mediaAlign: the 9 positions, topLeft if unknown (garlic-lib)")
     CHECK(same(place(area, 100, 100, "", "nonsense"), {100, 50, 100, 100}));
 }
 
-TEST_CASE("barWipe: the part the edge has gone over and the rest")
+TEST_CASE("barWipe: a hard edge")
 {
     SDL_Rect whole{100, 50, 400, 200};
-    auto     part = [&](const char *wipe, float share, bool rest, SDL_Rect expected)
+    auto     one = [&](const char *wipe, float share, bool out, SDL_Rect expected)
     {
-        SDL_Rect result = wipePart(whole, wipe, share, rest);
-        return SDL_RectsEqual(&result, &expected);
+        auto bands = wipeBands(whole, wipe, 0, share, out);
+        return bands.size() == 1 && bands[0].opacity == 1 && SDL_RectsEqual(&bands[0].area, &expected);
     };
-    CHECK(part("leftToRight", 0.25F, false, {100, 50, 100, 200}));
-    CHECK(part("leftToRight", 0.25F, true, {200, 50, 300, 200}));
-    CHECK(part("rightToLeft", 0.25F, false, {400, 50, 100, 200}));
-    CHECK(part("rightToLeft", 0.25F, true, {100, 50, 300, 200}));
-    CHECK(part("topToBottom", 0.25F, false, {100, 50, 400, 50}));
-    CHECK(part("topToBottom", 0.25F, true, {100, 100, 400, 150}));
-    CHECK(part("bottomToTop", 0.25F, false, {100, 200, 400, 50}));
-    CHECK(part("bottomToTop", 0.25F, true, {100, 50, 400, 150}));
-    CHECK(part("leftToRight", 0, true, whole));
-    CHECK(part("leftToRight", 1, true, {500, 50, 0, 200}));
+    CHECK(one("leftToRight", 0.25F, false, {100, 50, 100, 200}));
+    CHECK(one("leftToRight", 0.25F, true, {200, 50, 300, 200}));
+    CHECK(one("rightToLeft", 0.25F, false, {400, 50, 100, 200}));
+    CHECK(one("rightToLeft", 0.25F, true, {100, 50, 300, 200}));
+    CHECK(one("topToBottom", 0.25F, false, {100, 50, 400, 50}));
+    CHECK(one("topToBottom", 0.25F, true, {100, 100, 400, 150}));
+    CHECK(one("bottomToTop", 0.25F, false, {100, 200, 400, 50}));
+    CHECK(one("bottomToTop", 0.25F, true, {100, 50, 400, 150}));
+    CHECK(one("leftToRight", 0, true, whole));
+    CHECK(wipeBands(whole, "leftToRight", 0, 1, true).empty());
+    CHECK(wipeBands(whole, "leftToRight", 0, 0, false).empty());
+}
+
+TEST_CASE("barWipe: a soft edge comes in from outside, both media together are always complete")
+{
+    SDL_Rect whole{100, 50, 400, 200};
+    for (const char *wipe : {"leftToRight", "rightToLeft", "topToBottom", "bottomToTop"})
+    {
+        CAPTURE(wipe);
+        auto start = wipeBands(whole, wipe, 0.5F, 0, true);
+        REQUIRE(start.size() == 1);
+        CHECK(SDL_RectsEqual(&start[0].area, &whole));
+        CHECK(wipeBands(whole, wipe, 0.5F, 1, true).empty());
+
+        for (float share : {0.1F, 0.5F, 0.77F})
+        {
+            CAPTURE(share);
+            auto across = std::string(wipe) == "leftToRight" || std::string(wipe) == "rightToLeft";
+            std::vector<float> sum(across ? 400 : 200, 0);
+            std::vector<int>   covered(sum.size(), 0);
+            for (bool out : {true, false})
+                for (const auto &band : wipeBands(whole, wipe, 0.5F, share, out))
+                    for (int i = 0; i < (across ? band.area.w : band.area.h); ++i)
+                    {
+                        std::size_t at = (across ? band.area.x - whole.x : band.area.y - whole.y) + i;
+                        sum.at(at) += band.opacity;
+                        covered.at(at) += out ? 1 : 100;
+                    }
+            CHECK(std::ranges::all_of(sum, [](float s) { return std::abs(s - 1) < 0.001F; }));
+            CHECK(std::ranges::all_of(covered, [](int c) { return c % 100 <= 1 && c / 100 <= 1; })); // no overlap
+        }
+    }
+    // in the middle of the way the middle of the region is half through; behind the edge only the new one
+    auto bands = wipeBands(whole, "leftToRight", 0.5F, 0.5F, true);
+    CHECK(bands.front().area.x == 200);
+    CHECK(bands.front().opacity < 0.02F);
+    CHECK(bands.back().area.x == 400);
+    CHECK(bands.back().opacity == 1);
 }
 
 TEST_CASE("video like a 16:9 film: meet with mediaAlign puts it to that side, slice is cut on the other")

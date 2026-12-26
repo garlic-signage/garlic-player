@@ -28,6 +28,47 @@ const NOT_YET = {
     leftToRight: WIPED.rightToLeft, rightToLeft: WIPED.leftToRight,
     topToBottom: WIPED.bottomToTop, bottomToTop: WIPED.topToBottom,
 };
+const TOWARDS = { leftToRight: 'right', rightToLeft: 'left', topToBottom: 'bottom', bottomToTop: 'top' };
+
+/// Runs a barWipe over element, out: it is cut off behind the edge, else before it. edge: width of the soft edge as
+/// share of the element, 0 = hard. The returned animation leaves the element as it is at its end; unwipe() after it.
+function wipeOver(element, wipe, edge, out, duration) {
+    const timing = { duration, easing: 'ease-in-out', fill: 'forwards' };
+    if (!(edge > 0))
+        return element.animate(out ? [{ clipPath: 'inset(0)' }, { clipPath: WIPED[wipe] }]
+            : [{ clipPath: NOT_YET[wipe] }, { clipPath: 'inset(0)' }], timing);
+
+    // a mask that moves over the element: one length behind the edge, the edge, one length before it. -webkit-: the
+    // browsers of older screens know only that, the newer ones both
+    const total = 2 + edge;
+    const [behind, before] = out ? ['transparent', 'black'] : ['black', 'transparent'];
+    const across = wipe === 'leftToRight' || wipe === 'rightToLeft';
+    const reverse = wipe === 'rightToLeft' || wipe === 'bottomToTop';
+    element.style.webkitMaskImage = `linear-gradient(to ${TOWARDS[wipe]}, ` +
+        `${behind} ${100 / total}%, ${before} ${100 * (1 + edge) / total}%)`;
+    element.style.webkitMaskSize = across ? `${total * 100}% 100%` : `100% ${total * 100}%`;
+    element.style.webkitMaskRepeat = 'no-repeat';
+    // animate() does not take a -webkit- property: the empty animation gives the time, each frame sets the place
+    const animation = element.animate([], timing);
+    const step = () => {
+        const { progress } = animation.effect.getComputedTiming();
+        if (progress === null) // cancelled
+            return;
+        const percent = 100 * (reverse ? progress : 1 - progress);
+        element.style.webkitMaskPosition = across ? `${percent}% 0%` : `0% ${percent}%`;
+        if (progress < 1)
+            requestAnimationFrame(step);
+    };
+    step();
+    return animation;
+}
+
+function unwipe(element) {
+    element.style.webkitMaskImage = '';
+    element.style.webkitMaskSize = '';
+    element.style.webkitMaskRepeat = '';
+    element.style.webkitMaskPosition = '';
+}
 
 class Media {
     id;
@@ -48,12 +89,15 @@ class Media {
     transOutColor;
     transInWipe;     // key of WIPED, '': crossfade
     transOutWipe;
+    transInEdge;     // soft edge of the wipe as share of the region, 0: hard
+    transOutEdge;
     tint = null;     // the element with the color over the medium
     tinting = false; // fades into the color of its transOut
     colored = false; // has done so: nothing but the color is visible
 
     #url = null;
     #fade = null; // the animation of fadeOut()
+    #entering = null; // the barWipe of fadeIn()
     #done = false; // one end per run, none after the stop
     #reports;
 
@@ -69,6 +113,8 @@ class Media {
         this.transOutColor = event.transOutColor ?? '';
         this.transInWipe = event.transInWipe ?? '';
         this.transOutWipe = event.transOutWipe ?? '';
+        this.transInEdge = region.transInEdge ?? 0;
+        this.transOutEdge = region.transOutEdge ?? 0;
         this.#reports = reports;
 
         if (this.kind === 'web')
@@ -181,17 +227,28 @@ class Media {
 
     fadeIn() {
         this.element.style.opacity = '';
-        this.element.animate(this.transInWipe === '' ? [{ opacity: 0 }, { opacity: 1 }]
-            : [{ clipPath: NOT_YET[this.transInWipe] }, { clipPath: 'inset(0)' }], { duration: this.transIn });
+        if (this.transInWipe === '') {
+            this.element.animate([{ opacity: 0 }, { opacity: 1 }], { duration: this.transIn });
+            return;
+        }
+        this.#entering = wipeOver(this.element, this.transInWipe, this.transInEdge, false, this.transIn);
+        this.#entering.onfinish = () => this.#entered();
     }
 
-    /// wipe: key of WIPED, '' = gets transparent; done: afterwards; the element is opaque and whole again then
-    fadeOut(duration, wipe, done) {
+    #entered() {
+        this.#entering?.cancel();
+        this.#entering = null;
+        unwipe(this.element);
+    }
+
+    /// wipe: key of WIPED, '' = gets transparent; edge: soft edge of the wipe; done: afterwards; the element is opaque and whole again then
+    fadeOut(duration, wipe, edge, done) {
+        this.#entered();
         this.fading = true;
         // the color covers the picture completely then, which is hidden (Region)
         const element = this.colored ? this.tint : this.element;
-        this.#fade = element.animate(wipe === '' ? [{ opacity: 1 }, { opacity: 0 }]
-            : [{ clipPath: 'inset(0)' }, { clipPath: WIPED[wipe] }], { duration, fill: 'forwards' });
+        this.#fade = wipe === '' ? element.animate([{ opacity: 1 }, { opacity: 0 }], { duration, fill: 'forwards' })
+            : wipeOver(element, wipe, edge, true, duration);
         this.#fade.onfinish = () => {
             this.cancelFade();
             done();
@@ -201,6 +258,7 @@ class Media {
     cancelFade() {
         this.fading = false;
         this.#fade.onfinish = null;
+        unwipe(this.#fade.effect.target);
         this.#fade.cancel();
     }
 
@@ -438,7 +496,7 @@ class Region {
                     if (media.transOut > 0 && media.transOutColor !== '' && !media.colored)
                         media.fadeToColor(() => this.settle());
                     else if (media.transOut > 0 && media.transOutColor === '')
-                        media.fadeOut(media.transOut, media.transOutWipe, () => this.#faded(media));
+                        media.fadeOut(media.transOut, media.transOutWipe, media.transOutEdge, () => this.#faded(media));
                     else
                         this.remove(media.id);
                 }
@@ -455,7 +513,8 @@ class Region {
                 if (media === cover && !introduce && media.leaving && intoColor && !media.colored)
                     media.fadeToColor(() => this.settle()); // covered when it is done
                 else if (media === cover && duration > 0)
-                    media.fadeOut(duration, introduce ? top.transInWipe : media.transOutWipe, () => this.#faded(media));
+                    media.fadeOut(duration, introduce ? top.transInWipe : media.transOutWipe,
+                        introduce ? top.transInEdge : media.transOutEdge, () => this.#faded(media));
                 else
                     media.covered = true;
             }

@@ -11,10 +11,10 @@
 		<transition xml:id="from_black" type="fade" subtype="fadeFromColor" dur="1s" />
 		<transition xml:id="to_red" type="fade" subtype="fadeToColor" fadeColor="#ff0000" dur="1s" />
 		<transition xml:id="from_red" type="fade" subtype="fadeFromColor" fadeColor="#ff0000" dur="1s" />
-		<transition xml:id="wipe_right" type="barWipe" subtype="leftToRight" dur="1s" />
-		<transition xml:id="wipe_left" type="barWipe" subtype="leftToRight" direction="reverse" dur="1s" />
-		<transition xml:id="wipe_down" type="barWipe" subtype="topToBottom" dur="1s" />
-		<transition xml:id="wipe_up" type="barWipe" subtype="topToBottom" direction="reverse" dur="1s" />
+		<transition xml:id="wipe_right" type="barWipe" subtype="leftToRight" borderWidth="600" borderColor="blend" dur="1500ms" />
+		<transition xml:id="wipe_left" type="barWipe" subtype="leftToRight" direction="reverse" borderWidth="600" borderColor="blend" dur="1500ms" />
+		<transition xml:id="wipe_down" type="barWipe" subtype="topToBottom" borderWidth="400" borderColor="blend" dur="1500ms" />
+		<transition xml:id="wipe_up" type="barWipe" subtype="topToBottom" direction="reverse" borderWidth="400" borderColor="blend" dur="1500ms" />
 	</head>
 	<body>
 		<seq repeatCount="indefinite" fillDefault="transition">

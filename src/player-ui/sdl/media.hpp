@@ -99,6 +99,8 @@ namespace player
             [[nodiscard]] std::chrono::milliseconds transOut() const { return smil.trans_out; }
             [[nodiscard]] const std::string        &transInWipe() const { return smil.trans_in_wipe; }
             [[nodiscard]] const std::string        &transOutWipe() const { return smil.trans_out_wipe; }
+            [[nodiscard]] int                       transInBorder() const { return smil.trans_in_border; }
+            [[nodiscard]] int                       transOutBorder() const { return smil.trans_out_border; }
             [[nodiscard]] const std::string        &transInColor() const { return smil.trans_in_color; }
             float                                   opacity = 1;
 
@@ -107,11 +109,15 @@ namespace player
                     bool                                  out = false;
                     std::chrono::steady_clock::time_point begin;
                     std::chrono::milliseconds             duration{0};
-                    std::string                           wipe{};    // barWipe, wipePart(); empty = opacity
+                    std::string                           wipe{};    // barWipe, wipeBands(); empty = opacity
+                    float                                 edge = 0;  // of the wipe
                     float                                 share = 0; // of the duration, at the last settleStills()
             };
             std::optional<Fade> fade;
             [[nodiscard]] bool  fadesOut() const { return fade && fade->out; }
+
+            /// Set by the window: a transition runs, draw() must not wait for anything
+            bool in_transition = false;
 
             /// fadeToColor, fadeFromColor: an area of a color over the medium. Kept by the window.
             [[nodiscard]] bool fadesFromColor() const { return smil.trans_in.count() > 0 && !smil.trans_in_color.empty(); }
