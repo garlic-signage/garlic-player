@@ -72,6 +72,11 @@ abstract class Media
     boolean       picture; // has its first picture
     boolean       frozen;  // fill: ended, only its last picture is still shown
     boolean       leaving; // frozen and stopped: goes when the medium after it has its first picture
+    boolean       covered; // frozen, and a newer medium has taken its place: not visible any more
+    boolean       fading;  // fades out, and goes then if it is leaving
+    boolean       introduced; // its transIn has begun (or was not needed)
+    long          trans_in;   // milliseconds, 0: none
+    long          trans_out;
     private boolean done;
 
     Media(long id, String kind, String label, boolean primary, Reports reports)
@@ -98,6 +103,34 @@ abstract class Media
      * picture after all, picture is false then.
      */
     void freeze(Runnable done) { done.run(); }
+
+    /**
+     * A video cannot fade in: its SurfaceView lies behind the window and has no opacity. It cuts, unless a still image
+     * lies over it and fades out.
+     */
+    boolean canFadeIn() { return trans_in > 0 && hasPicture() && !kind.equals("video"); }
+
+    void fadeIn()
+    {
+        view().animate().alpha(1).setDuration(trans_in);
+    }
+
+    /** done: afterwards; the view is opaque again then */
+    void fadeOut(long duration, Runnable done)
+    {
+        fading = true;
+        view().animate().alpha(0).setDuration(duration).withEndAction(() -> {
+            cancelFade();
+            done.run();
+        });
+    }
+
+    void cancelFade()
+    {
+        fading = false;
+        view().animate().withEndAction(null).cancel();
+        view().setAlpha(1);
+    }
 
     void firstPicture()
     {

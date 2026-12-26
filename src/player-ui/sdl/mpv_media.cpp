@@ -555,6 +555,7 @@ namespace player
                                 mediaAlign());
         if (texture != nullptr && !playing && (frozen || keepsPicture())) // the last frame, also in another size of the region
         {
+            SDL_SetTextureAlphaModFloat(texture, opacity);
             SDL_RenderTexture(&target, texture, nullptr, &where);
             return;
         }
@@ -592,6 +593,7 @@ namespace player
             new_frame   = false;
             has_picture = true;
         }
+        SDL_SetTextureAlphaModFloat(texture, opacity);
         SDL_RenderTexture(&target, texture, nullptr, &where);
     }
 }

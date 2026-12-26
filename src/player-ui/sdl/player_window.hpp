@@ -102,6 +102,9 @@ namespace player
                     const garlic::core::smil::Region *definition = nullptr;
                     std::vector<Media *>              stack;
                     SDL_Texture                      *background = nullptr;
+
+                    /// The still image over the medium on top: until that has its first picture, or while it fades
+                    [[nodiscard]] Media *cover() const;
             };
 
             /// One StartMedia: the medium in every region with its name
@@ -169,7 +172,7 @@ namespace player
             void freeze(garlic::core::smil::InstanceId id);
             void stop(garlic::core::smil::InstanceId id);
             void remove(garlic::core::smil::InstanceId id);
-            void removeStills();
+            void settleStills();
             void forEach(garlic::core::smil::InstanceId id, void (Media::*action)());
             void raise(garlic::core::smil::InstanceId id);
             void blankScreen(garlic::core::smil::InstanceId id);

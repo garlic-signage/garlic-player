@@ -730,6 +730,7 @@ namespace garlic::core::smil
             private:
                 int         generated_ids = 0;
                 std::string fill_default  = "remove"; // fillDefault of the container that is being read
+                std::map<std::string, std::chrono::milliseconds, std::less<>> transitions; // <transition>: id → dur
 
                 /// id, xml:id (SMIL 3.0) or "<tag>_<line>_<number>" if the SMIL has none.
                 std::string parseId(const xmlNode *node)
@@ -762,7 +763,29 @@ namespace garlic::core::smil
                                          parseLayout(child, head);
                                      else if (tag == "state")
                                          parseState(child, head);
+                                     else if (tag == "transition")
+                                         parseTransition(child);
                                  });
+                }
+
+                /**
+                 * <transition xml:id="fade" type="fade" dur="1s"/>, dur is 1 s if missing (SMIL). The players know one
+                 * transition, the crossfade: every type and subtype is played as such.
+                 */
+                void parseTransition(const xmlNode *node)
+                {
+                    auto dur                   = attribute(node, "dur");
+                    transitions[parseId(node)] = dur ? parseClockValue(*dur) : std::chrono::seconds(1);
+                }
+
+                /// transIn="fade", transOut="wipe;fade": the first transition of the list that exists; none: 0
+                std::chrono::milliseconds parseTransitionList(const xmlNode *node, const char *attribute_name) const
+                {
+                    std::string value = attribute(node, attribute_name).value_or("");
+                    for (auto id : split(value, ';'))
+                        if (auto found = transitions.find(trim(id)); found != transitions.end())
+                            return std::max(found->second, std::chrono::milliseconds(0));
+                    return std::chrono::milliseconds(0);
                 }
 
                 void parseMeta(const xmlNode *node, Head &head)
@@ -1066,6 +1089,8 @@ namespace garlic::core::smil
                     readAttribute(node, "region", media.region);
                     readAttribute(node, "fit", media.fit);
                     readAttribute(node, "mediaAlign", media.media_align);
+                    media.trans_in  = parseTransitionList(node, "transIn");
+                    media.trans_out = parseTransitionList(node, "transOut");
 
                     if (kind == MediaKind::Brush)
                         readAttribute(node, "color", media.color);

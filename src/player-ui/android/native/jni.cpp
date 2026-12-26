@@ -318,6 +318,8 @@ namespace
                         {"source", command.source},
                         {"color", color(media.color)},
                         {"label", media.title.empty() ? media.src : media.title},
+                        {"transIn", media.trans_in.count()},
+                        {"transOut", media.trans_out.count()},
                         {"regions", regions}};
             }
     };

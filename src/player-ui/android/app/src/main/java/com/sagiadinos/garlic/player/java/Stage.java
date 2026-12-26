@@ -42,7 +42,8 @@ import java.util.List;
  * of an instance in each of its regions, the newest on top. Only the topmost medium with a picture is visible.
  *
  * fill: a frozen medium stays as still image. It lies over the next medium until that one has its first picture, so
- * there is no black flash between them; only then it goes, even if its stop came before.
+ * there is no black flash between them; only then it goes, even if its stop came before. transIn, transOut: it does not
+ * go at once then, but fades out over the next medium or to the background.
  */
 final class Stage extends FrameLayout
 {
@@ -77,6 +78,9 @@ final class Stage extends FrameLayout
         {
             media.add(medium);
             View view = medium.view();
+            // from the background: not visible before the fade begins; not 0, a web page may not be drawn at all then
+            if (medium.canFadeIn() && cover() == null)
+                view.setAlpha(0.01f);
             if (view != null)
                 addView(view, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
             update();
@@ -112,7 +116,8 @@ final class Stage extends FrameLayout
                 done.run();
                 return;
             }
-            medium.frozen = true;
+            medium.frozen  = true;
+            medium.covered = medium != top();
             medium.freeze(done);
         }
 
@@ -126,14 +131,73 @@ final class Stage extends FrameLayout
                 remove(id);
         }
 
-        /** Removes the still images nobody needs any more: nothing came after them, or it has its first picture */
+        /**
+         * What happens with the still images, after every change:
+         *   on top (nothing came after it)          stays; if stopped it fades out with its transOut, or goes
+         *   the medium on top has no picture yet    lies over it
+         *   the medium on top has its first picture fades out over it (transIn of that one, else its own transOut) or
+         *                                           is covered at once; covered and stopped it goes
+         */
         void settle()
         {
-            Media top = top();
+            Media top   = top();
+            Media cover = cover();
             for (Media medium : new ArrayList<>(media))
-                if (medium.frozen && (!medium.picture || (medium.leaving && (medium == top || top.picture))))
+            {
+                if (!medium.frozen)
+                    continue;
+                if (!medium.picture) // it could not be copied
+                {
                     remove(medium.id);
-            update();
+                    continue;
+                }
+                if (medium == top)
+                {
+                    medium.covered = false;
+                    if (medium.fading && !medium.leaving)
+                        medium.cancelFade();
+                    if (medium.leaving && !medium.fading)
+                    {
+                        if (medium.trans_out > 0)
+                            medium.fadeOut(medium.trans_out, () -> faded(medium));
+                        else
+                            remove(medium.id);
+                    }
+                    continue;
+                }
+                if (top.picture && !medium.covered && !medium.fading)
+                {
+                    long duration = top.introduced ? 0 : top.trans_in;
+                    if (duration == 0 && medium.leaving)
+                        duration = medium.trans_out;
+                    if (medium == cover && duration > 0)
+                        medium.fadeOut(duration, () -> faded(medium));
+                    else
+                        medium.covered = true;
+                }
+                if (medium.covered && medium.leaving)
+                    remove(medium.id);
+            }
+            if (top != null && top.picture && !top.introduced)
+            {
+                top.introduced = true;
+                if (top.canFadeIn() && cover == null && !top.frozen)
+                    top.fadeIn();
+                else if (!top.fading)
+                    top.view().setAlpha(1);
+            }
+            if (top() != top) // the one on top went, there may be a still image under it
+                settle();
+            else
+                update();
+        }
+
+        private void faded(Media medium)
+        {
+            medium.covered = true;
+            if (medium.leaving)
+                remove(medium.id);
+            settle();
         }
 
         void raise(Media medium)
@@ -162,25 +226,32 @@ final class Stage extends FrameLayout
             return top;
         }
 
+        /** The still image that lies over the medium on top, until it has its first picture or while it fades */
+        private Media cover()
+        {
+            Media top   = top();
+            Media cover = null;
+            for (Media medium : media)
+                if (medium.frozen && medium.picture && !medium.covered && medium != top)
+                    cover = medium;
+            return cover;
+        }
+
         /**
-         * The topmost medium with a picture is visible, a paused web page not (like the JS player). Until it has its
-         * first picture the last still image lies over it: over, because the SurfaceView of a video punches its hole
-         * into everything under it before the first frame comes.
+         * The topmost medium with a picture is visible, a paused web page not (like the JS player), and the still image
+         * over it: over, because the SurfaceView of a video punches its hole into everything under it before the first
+         * frame comes.
          */
         void update()
         {
             Media top   = top();
-            Media still = null;
-            if (top != null && !top.picture)
-                for (Media medium : media)
-                    if (medium.frozen && medium.picture)
-                        still = medium;
+            Media cover = cover();
             for (Media medium : media)
                 if (medium.view() != null)
-                    medium.view().setVisibility((medium == top || medium == still) &&
+                    medium.view().setVisibility((medium == top || medium == cover) &&
                                                 !(medium.kind.equals("web") && medium.paused) ? VISIBLE : INVISIBLE);
-            if (still != null && getChildAt(getChildCount() - 1) != still.view())
-                still.view().bringToFront();
+            if (cover != null && getChildAt(getChildCount() - 1) != cover.view())
+                cover.view().bringToFront();
         }
 
         Media topMedium()

@@ -291,6 +291,35 @@ freeze a | start b | stop a
 So the player still has the old picture when the new medium comes. It removes the still image only when the new medium
 in the region shows its first picture; that is what avoids the black flash.
 
+### Transitions
+
+```xml
+<head><transition xml:id="fade" type="fade" dur="1s"/></head>
+<body>
+  <seq fillDefault="transition">
+    <video src="a.mp4" transIn="fade"/>
+    <video src="b.mp4" transIn="fade" transOut="fade"/>
+  </seq>
+</body>
+```
+
+The parser puts the `dur` of the `<transition>` (1 s if missing) into `Media::trans_in` and `trans_out`; 0 means none.
+`transIn`/`transOut` may be a list (`wipe;fade`), the first existing id counts. Every `type` is played as crossfade.
+
+The players fade, always with the still image of the ended medium, so one decoder is enough:
+
+| Situation                                                | What fades                                                     |
+|----------------------------------------------------------|----------------------------------------------------------------|
+| the new medium has `transIn`, the old one a still image (`fill`, `transOut`) | the still image over the new medium, as long as `transIn` |
+| only the old one has `transOut`                          | the still image over the new medium, as long as `transOut`     |
+| nothing follows a medium with `transOut`                 | the still image to the background                              |
+| the new medium has `transIn`, nothing lies before it     | the new medium from the background (Android: not a video, it cuts) |
+
+- `transOut` starts when the medium has ended, not before as in SMIL: so nobody needs to know the end in advance
+  (an unknown video length, a trigger, a container that cuts), and the picture stands still while it fades.
+- For it the engine sends `FreezeMedia` also without `fill`, and the `StopMedia` in the same `poll()`.
+- The fade starts with the first picture of the new medium, so its loading time does not shorten it.
+
 ### begin and end values
 
 Each value of a `begin`/`end` list becomes one `TimeCondition` (`std::variant`). The type is found in the same order

@@ -90,8 +90,11 @@ namespace player
             void releaseFramebuffer();
             void releaseFrame();
             void closeMpv();
-            /// fill: the last frame is needed after the end of the video
-            [[nodiscard]] bool keepsPicture() const { return smil.timing.fill != garlic::core::smil::Fill::Remove; }
+            /// fill, transOut: the last frame is needed after the end of the video
+            [[nodiscard]] bool keepsPicture() const
+            {
+                return smil.timing.fill != garlic::core::smil::Fill::Remove || smil.trans_out.count() > 0;
+            }
             static void wake(void *self);
     };
 }

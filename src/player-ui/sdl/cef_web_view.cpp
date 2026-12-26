@@ -635,7 +635,7 @@ namespace player
                     closeBrowser();
                 }
 
-                void draw(SDL_Renderer &renderer, const SDL_FRect &area) override
+                void draw(SDL_Renderer &renderer, const SDL_FRect &area, float opacity) override
                 {
                     // no frame on the GPU path, e.g. X11 without DRI3 (no GBM): the page through OnPaint
                     if (shared_texture && browser && !got_shared_frame &&
@@ -667,6 +667,7 @@ namespace player
                         return;
                     // the page in its own size from the top left corner; until a resize arrives it may differ
                     SDL_FRect where{area.x, area.y, static_cast<float>(texture_width), static_cast<float>(texture_height)};
+                    SDL_SetTextureAlphaModFloat(texture, opacity);
                     SDL_RenderTexture(&renderer, texture, nullptr, &where);
                 }
 

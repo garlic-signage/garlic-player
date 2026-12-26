@@ -24,8 +24,10 @@
 #include <SDL3/SDL_events.h>
 #include <SDL3/SDL_render.h>
 
+#include <chrono>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 
 namespace player
@@ -86,6 +88,24 @@ namespace player
             bool frozen = false;
             /// Kept by the window: frozen and stopped, goes when the medium after it has its first picture
             bool leaving = false;
+            /// Kept by the window: frozen, and a newer medium has taken its place: not visible any more
+            bool covered = false;
+            /// Kept by the window: its transIn has begun (or was not needed)
+            bool introduced = false;
+
+            /// transIn, transOut of the SMIL; the window sets the opacity before draw()
+            [[nodiscard]] std::chrono::milliseconds transIn() const { return smil.trans_in; }
+            [[nodiscard]] std::chrono::milliseconds transOut() const { return smil.trans_out; }
+            float                                   opacity = 1;
+
+            struct Fade
+            {
+                    bool                                  out = false;
+                    std::chrono::steady_clock::time_point begin;
+                    std::chrono::milliseconds             duration{0};
+            };
+            std::optional<Fade> fade;
+            [[nodiscard]] bool  fadesOut() const { return fade && fade->out; }
 
             /// Once per loop turn, e.g. to take the events of a player library
             virtual void update() {}

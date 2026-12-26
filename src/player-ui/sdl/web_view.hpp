@@ -47,8 +47,8 @@ namespace player
             /// Closes the page; draw() goes on with its last picture
             virtual void freeze() = 0;
 
-            /// Draws the page into area (pixels of the renderer), sized to it
-            virtual void draw(SDL_Renderer &renderer, const SDL_FRect &area) = 0;
+            /// Draws the page into area (pixels of the renderer), sized to it; opacity 0..1 (transitions)
+            virtual void draw(SDL_Renderer &renderer, const SDL_FRect &area, float opacity) = 0;
 
             /// Mouse, wheel, key and text events; x and y of mouse events relative to the area
             virtual void input(const SDL_Event &event, float x, float y) = 0;

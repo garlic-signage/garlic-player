@@ -153,7 +153,7 @@ namespace player
                 for (auto &[index, media] : instance.shown)
                     media->update();
             report();
-            removeStills();
+            settleStills();
 
             now = Clock::now();
             if (hold_until && now >= *hold_until)
@@ -583,7 +583,10 @@ namespace player
                 continue;
             }
             media->freeze();
-            media->frozen = true;
+            media->frozen  = true;
+            media->covered = regions[index].stack.back() != media.get();
+            media->fade.reset();
+            media->opacity = 1;
             picture       = true;
         }
         std::erase_if(it->second.shown, [](const auto &shown) { return !shown.second->frozen; });
@@ -602,23 +605,118 @@ namespace player
             media->leaving = true;
     }
 
-    /// Stopped still images go when nothing came after them in their region, or when it has its first picture.
-    void PlayerWindow::removeStills()
+    Media *PlayerWindow::Region::cover() const
     {
+        for (auto media = stack.rbegin(); media != stack.rend(); ++media)
+            if (media != stack.rbegin() && (*media)->frozen && !(*media)->covered)
+                return *media;
+        return nullptr;
+    }
+
+    /**
+     * What happens with the still images, every turn of the main loop:
+     *   on top (nothing came after it)          stays; if stopped it fades out with its transOut, or goes
+     *   the medium on top has no picture yet    lies over it
+     *   the medium on top has its first picture fades out over it (transIn of that one, else its own transOut) or is
+     *                                           covered at once; covered and stopped it goes
+     */
+    void PlayerWindow::settleStills()
+    {
+        std::vector<Media *> gone;
+        auto                 now     = Clock::now();
+        auto                 fadeOut = [&](Media &media, std::chrono::milliseconds duration)
+        { media.fade = Media::Fade{true, now, duration}; };
+
+        for (Region &region : regions)
+        {
+            if (region.stack.empty())
+                continue;
+            for (Media *media : region.stack) // the opacity of now
+            {
+                if (!media->fade)
+                    continue;
+                dirty       = true; // the next frame
+                float share = std::chrono::duration<float>(now - media->fade->begin) / media->fade->duration;
+                if (share < 1)
+                {
+                    media->opacity = media->fade->out ? 1 - share : share;
+                    continue;
+                }
+                if (media->fade->out)
+                {
+                    media->covered = true;
+                    if (media->leaving)
+                        gone.push_back(media);
+                }
+                media->fade.reset();
+                media->opacity = 1;
+            }
+
+            Media *top   = region.stack.back();
+            Media *cover = region.cover();
+            for (Media *media : region.stack)
+            {
+                if (!media->frozen || std::ranges::find(gone, media) != gone.end())
+                    continue;
+                if (media == top)
+                {
+                    media->covered = false;
+                    if (media->fadesOut() && !media->leaving)
+                    {
+                        media->fade.reset();
+                        media->opacity = 1;
+                    }
+                    if (media->leaving && !media->fadesOut())
+                    {
+                        if (media->transOut().count() > 0)
+                            fadeOut(*media, media->transOut());
+                        else
+                            gone.push_back(media);
+                        dirty = true;
+                    }
+                    continue;
+                }
+                if (top->hasPicture() && !media->covered && !media->fadesOut())
+                {
+                    std::chrono::milliseconds duration{0};
+                    if (!top->introduced)
+                        duration = top->transIn();
+                    if (duration.count() == 0 && media->leaving)
+                        duration = media->transOut();
+                    if (media == cover && duration.count() > 0)
+                        fadeOut(*media, duration);
+                    else
+                        media->covered = true;
+                    dirty = true;
+                }
+                if (media->covered && media->leaving)
+                    gone.push_back(media);
+            }
+            if (top->hasPicture() && !top->introduced)
+            {
+                top->introduced = true;
+                bool from_background = top->transIn().count() > 0 && cover == nullptr && !top->frozen;
+                if (from_background)
+                    top->fade = Media::Fade{false, now, top->transIn()};
+                top->opacity = from_background ? 0 : 1;
+                dirty = true;
+            }
+        }
+        if (gone.empty())
+            return;
+
+        dirty = true;
         for (auto it = instances.begin(); it != instances.end();)
         {
             bool erased = std::erase_if(it->second.shown,
-                                        [this](const auto &shown)
+                                        [&](const auto &shown)
                                         {
-                                            const auto &[index, media] = shown;
-                                            auto &stack                = regions[index].stack;
-                                            if (!media->leaving || !stack.back()->hasPicture())
+                                            if (std::ranges::find(gone, shown.second.get()) == gone.end())
                                                 return false;
-                                            std::erase(stack, media.get());
+                                            std::erase(regions[shown.first].stack, shown.second.get());
                                             return true;
                                         }) > 0;
-            dirty = dirty || erased;
-            it    = erased && it->second.shown.empty() ? instances.erase(it) : std::next(it);
+            it = erased && it->second.shown.empty() ? instances.erase(it) : std::next(it);
         }
     }
 
@@ -1025,15 +1123,13 @@ namespace player
                            region.definition->background_repeat, area);
             if (!region.stack.empty())
             {
-                region.stack.back()->draw(*renderer, area);
-                // until its first picture the still image of the medium before stays over it (fill)
-                if (!region.stack.back()->hasPicture())
-                    for (auto media = region.stack.rbegin(); media != region.stack.rend(); ++media)
-                        if ((*media)->frozen)
-                        {
-                            (*media)->draw(*renderer, area);
-                            break;
-                        }
+                Media *top   = region.stack.back();
+                Media *cover = region.cover();
+                if (!top->introduced && top->transIn().count() > 0 && cover == nullptr)
+                    top->opacity = 0; // its fade from the background begins with the first picture
+                top->draw(*renderer, area);
+                if (cover != nullptr)
+                    cover->draw(*renderer, area);
             }
         }
         SDL_SetRenderClipRect(renderer, nullptr);

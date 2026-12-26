@@ -532,6 +532,8 @@ public class GarlicActivity extends Activity implements Media.Reports
                 default: continue;
             }
             primary = false;
+            medium.trans_in  = event.optLong("transIn");
+            medium.trans_out = event.optLong("transOut");
             region.add(medium);
             medium.start();
         }

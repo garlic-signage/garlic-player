@@ -1392,6 +1392,11 @@ namespace garlic::core::smil
                       });
         if (keepPicture(node))
             pending.emplace_back(FreezeMedia{m.instance});
+        else if (m.media->trans_out > milliseconds(0) && !m.failed && hasPicture(*m.media))
+        {
+            pending.emplace_back(FreezeMedia{m.instance}); // the player fades the last picture out
+            released.push_back(m.instance);
+        }
         else
             pending.emplace_back(StopMedia{m.instance});
         if (!m.failed && !m.media->log_content_id.empty())

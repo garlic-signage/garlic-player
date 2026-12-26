@@ -90,8 +90,10 @@ namespace player
                     int       height = std::max(1, static_cast<int>(std::lround(where.h)));
                     if (texture == nullptr || width != texture_width || height != texture_height)
                         makeTexture(width, height);
-                    if (texture != nullptr)
-                        SDL_RenderTexture(&target, texture, nullptr, &where);
+                    if (texture == nullptr)
+                        return;
+                    SDL_SetTextureAlphaModFloat(texture, opacity);
+                    SDL_RenderTexture(&target, texture, nullptr, &where);
                 }
 
             private:
@@ -159,7 +161,8 @@ namespace player
                     if (!color)
                         return;
                     SDL_SetRenderDrawBlendMode(&target, SDL_BLENDMODE_BLEND);
-                    SDL_SetRenderDrawColor(&target, color->red, color->green, color->blue, color->alpha);
+                    SDL_SetRenderDrawColor(&target, color->red, color->green, color->blue,
+                                           static_cast<Uint8>(std::lround(static_cast<float>(color->alpha) * opacity)));
                     SDL_RenderFillRect(&target, &area);
                 }
 
@@ -181,7 +184,7 @@ namespace player
                 void stop() override { view->stop(); }
                 void freeze() override { view->freeze(); }
                 [[nodiscard]] bool hasPicture() const override { return view->hasPicture(); }
-                void draw(SDL_Renderer &target, const SDL_FRect &area) override { view->draw(target, area); }
+                void draw(SDL_Renderer &target, const SDL_FRect &area) override { view->draw(target, area, opacity); }
 
                 [[nodiscard]] bool interactive() const override { return !frozen; }
                 void input(const SDL_Event &event, float x, float y) override { view->input(event, x, y); }

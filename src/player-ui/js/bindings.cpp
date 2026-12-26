@@ -380,6 +380,8 @@ namespace player
                 result.set("source", command.source);
                 result.set("color", media.color);
                 result.set("label", media.title.empty() ? media.src : media.title);
+                result.set("transIn", static_cast<double>(media.trans_in.count())); // milliseconds
+                result.set("transOut", static_cast<double>(media.trans_out.count()));
                 result.set("regions", regions);
                 return result;
             }

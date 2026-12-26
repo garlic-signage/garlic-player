@@ -4,6 +4,7 @@
 //
 // fill: a frozen medium stays as still image (freeze). It lies over the next medium until that one shows its first
 // picture, so there is no black flash between them; only then the still image goes, even if its stop came before.
+// transIn, transOut: it does not go at once then, but fades out over the next medium or to the background.
 
 import { Storage } from './storage.js';
 
@@ -26,8 +27,14 @@ class Media {
     shown = false;   // has its first picture
     frozen = false;  // ended, only its last picture is still shown
     leaving = false; // frozen and stopped: goes when the medium after it has its first picture
+    covered = false; // frozen, and a newer medium has taken its place: not visible any more
+    fading = false;  // fades out, and goes then if it is leaving
+    introduced = false; // its transIn has begun (or was not needed)
+    transIn;         // milliseconds, 0: none
+    transOut;
 
     #url = null;
+    #fade = null; // the animation of fadeOut()
     #done = false; // one end per run, none after the stop
     #reports;
 
@@ -37,6 +44,8 @@ class Media {
         this.kind = event.kind;
         this.label = event.label;
         this.primary = primary;
+        this.transIn = event.transIn ?? 0;
+        this.transOut = event.transOut ?? 0;
         this.#reports = reports;
 
         if (this.kind === 'web')
@@ -102,6 +111,27 @@ class Media {
         this.element.style.pointerEvents = 'none';
         this.frozen = true;
         return true;
+    }
+
+    fadeIn() {
+        this.element.style.opacity = '';
+        this.element.animate([{ opacity: 0 }, { opacity: 1 }], { duration: this.transIn });
+    }
+
+    /// done: afterwards; the element is opaque again then
+    fadeOut(duration, done) {
+        this.fading = true;
+        this.#fade = this.element.animate([{ opacity: 1 }, { opacity: 0 }], { duration, fill: 'forwards' });
+        this.#fade.onfinish = () => {
+            this.cancelFade();
+            done();
+        };
+    }
+
+    cancelFade() {
+        this.fading = false;
+        this.#fade.onfinish = null;
+        this.#fade.cancel();
     }
 
     /// frees the decoder
@@ -204,7 +234,12 @@ class Media {
             element.onerror = () => this.#failed(element.currentTime > 0 ? MEDIA_ERROR.playback : MEDIA_ERROR.open,
                 element.error?.message || 'invalid media');
             if (this.kind === 'video') {
-                element.requestVideoFrameCallback?.(() => this.#firstPicture());
+                element.requestVideoFrameCallback?.(() => {
+                    if (element.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA)
+                        this.#firstPicture();
+                    else // Chrome may call it before the frame counts as loaded
+                        element.addEventListener('loadeddata', () => this.#firstPicture(), { once: true });
+                });
                 element.addEventListener('timeupdate', () => { // browsers without it, or that do not call it
                     if (element.currentTime > 0)
                         this.#firstPicture();
@@ -258,6 +293,10 @@ class Region {
     add(media) {
         this.media.push(media);
         this.element.append(media.element);
+        // from the background: not visible before the fade begins. Not 0: a browser may not draw it at all then and
+        // never report the first frame
+        if (media.transIn > 0 && media.hasPicture && !this.#cover)
+            media.element.style.opacity = '0.01';
         this.#updateOnTop();
     }
 
@@ -275,7 +314,12 @@ class Region {
     /// fill: the medium has ended, its last picture stays
     freeze(id) {
         const media = this.find(id);
-        if (media && !media.freeze())
+        if (!media)
+            return;
+        const hidden = media !== this.#top;
+        if (media.freeze())
+            media.covered = hidden;
+        else
             this.remove(id);
     }
 
@@ -288,13 +332,57 @@ class Region {
             this.remove(id);
     }
 
-    /// Removes the still images that are not needed any more: nothing came after them, or it has its first picture.
+    /**
+     * What happens with the still images, after every change:
+     *   on top (nothing came after it)          stays; if stopped it fades out with its transOut, or goes
+     *   the medium on top has no picture yet    lies over it
+     *   the medium on top has its first picture fades out over it (transIn of that one, else its own transOut) or is
+     *                                           covered at once; covered and stopped it goes
+     */
     settle() {
         const top = this.#top;
-        for (const media of this.media.filter((each) => each.leaving))
-            if (media === top || top.shown)
+        const cover = this.#cover;
+        for (const media of this.media.filter((each) => each.frozen)) {
+            if (media === top) {
+                media.covered = false;
+                if (media.fading && !media.leaving)
+                    media.cancelFade();
+                if (media.leaving && !media.fading) {
+                    if (media.transOut > 0)
+                        media.fadeOut(media.transOut, () => this.#faded(media));
+                    else
+                        this.remove(media.id);
+                }
+                continue;
+            }
+            if (top.shown && !media.covered && !media.fading) {
+                const transIn = top.introduced ? 0 : top.transIn;
+                const duration = transIn || (media.leaving ? media.transOut : 0);
+                if (media === cover && duration > 0)
+                    media.fadeOut(duration, () => this.#faded(media));
+                else
+                    media.covered = true;
+            }
+            if (media.covered && media.leaving)
                 this.remove(media.id);
-        this.#updateOnTop();
+        }
+        if (top?.shown && !top.introduced) {
+            top.introduced = true;
+            if (top.transIn > 0 && !cover && !top.frozen)
+                top.fadeIn();
+            top.element.style.opacity = '';
+        }
+        if (this.#top !== top) // the one on top went, there may be a still image under it
+            this.settle();
+        else
+            this.#updateOnTop();
+    }
+
+    #faded(media) {
+        media.covered = true;
+        if (media.leaving)
+            this.remove(media.id);
+        this.settle();
     }
 
     clear() {
@@ -323,17 +411,22 @@ class Region {
         return this.media.findLast((media) => media.hasPicture);
     }
 
-    /// Only the topmost medium with a picture is visible; audio has none and covers nothing. Until it has its first
-    /// picture the last still image lies over it.
+    /// The still image that lies over the medium on top, until it has its first picture or while it fades
+    get #cover() {
+        const top = this.#top;
+        return this.media.findLast((media) => media.frozen && !media.covered && media !== top);
+    }
+
+    /// Only the topmost medium with a picture is visible, and the still image over it; audio covers nothing.
     #updateOnTop() {
         const top = this.#top;
-        const still = top && !top.shown ? this.media.findLast((media) => media.frozen) : undefined;
+        const cover = this.#cover;
         for (const media of this.media) {
-            media.element.hidden = !media.hasPicture || (media !== top && media !== still) ||
+            media.element.hidden = !media.hasPicture || (media !== top && media !== cover) ||
                 (media.kind === 'web' && media.paused);
-            media.element.style.zIndex = media === still ? '1' : '';
+            media.element.style.zIndex = media === cover ? '1' : '';
             // a page that is still loading would show beside a still image that does not fill the region
-            media.element.style.visibility = still && media === top && media.kind === 'web' ? 'hidden' : '';
+            media.element.style.visibility = cover && media === top && !top.shown && media.kind === 'web' ? 'hidden' : '';
         }
     }
 }

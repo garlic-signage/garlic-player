@@ -245,6 +245,41 @@ TEST_CASE("media without a picture are stopped: audio and failed ones")
     CHECK(runner.run(5s) == "0s start sound | 1s stop sound | 1s start broken | 1s stop broken | 1s start b | 2s stop b");
 }
 
+TEST_CASE("transIn, transOut: dur of the first known transition, 1 s if it has none")
+{
+    auto document = parse(R"(<smil><head><transition xml:id="a" type="fade" dur="500ms"/><transition id="b" type="barWipe"/>
+        <transition xml:id="zero" dur="0s"/></head><body>
+        <img src="1" dur="1s" transIn="a" transOut="b"/>
+        <img src="2" dur="1s" transIn="unknown; b;a"/>
+        <img src="3" dur="1s" transIn="zero" transOut="unknown"/></body></smil>)");
+    REQUIRE(document.has_value());
+    auto media = [&](std::size_t i) { return std::get<Media>(document->body.children.at(i)); };
+    CHECK(media(0).trans_in == 500ms);
+    CHECK(media(0).trans_out == 1s);
+    CHECK(media(1).trans_in == 1s);
+    CHECK(media(1).trans_out == 0s);
+    CHECK(media(2).trans_in == 0s);
+    CHECK(media(2).trans_out == 0s);
+}
+
+TEST_CASE("transOut without fill: frozen for the fade, stopped in the same poll after the next start")
+{
+    const char *head = R"(<transition xml:id="fade" dur="1s"/>)";
+    auto runner = EngineRunner::body(R"(<img xml:id="a" src="a.jpg" dur="2s" transOut="fade"/>
+        <audio xml:id="sound" src="s.mp3" dur="1s" transOut="fade"/>
+        <img xml:id="b" src="b.jpg" dur="1s" transIn="fade" transOut="fade"/>
+        <img xml:id="c" src="c.jpg" dur="1s" transIn="fade"/>)", head);
+    CHECK(runner.run(10s) == "0s start a | 2s freeze a | 2s start sound | 2s stop a | 3s stop sound | 3s start b | "
+                             "4s freeze b | 4s start c | 4s stop b | 5s stop c");
+}
+
+TEST_CASE("transOut with fill: frozen once")
+{
+    auto runner = EngineRunner::body(R"(<seq fillDefault="freeze"><img xml:id="a" src="a.jpg" dur="1s" transOut="fade"/>
+        <img xml:id="b" src="b.jpg" dur="1s" fill="remove"/></seq>)", R"(<transition xml:id="fade" dur="1s"/>)");
+    CHECK(runner.run(10s) == "0s start a | 1s freeze a | 1s start b | 1s stop a | 2s stop b");
+}
+
 TEST_CASE("play log: a frozen medium is logged once, when it ends")
 {
     auto runner = EngineRunner::body(R"(<par dur="9s"><img xml:id="a" src="a.jpg" dur="1s" fill="freeze">

@@ -238,6 +238,10 @@ namespace garlic::core::smil
         std::string sound_level; // audio, video
         std::string color;       // brush
 
+        // transIn, transOut: how long the player fades, from the dur of the <transition>; 0 = no transition
+        std::chrono::milliseconds trans_in{0};
+        std::chrono::milliseconds trans_out{0};
+
         // from <param name="…" value="…">
         std::string  log_content_id; // logContentId: contentId in the play log
         std::string  filename;

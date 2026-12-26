@@ -54,6 +54,10 @@ namespace garlic::core::smil
      * If something follows, the commands come in this order: FreezeMedia old, StartMedia new, StopMedia old, often in
      * one poll(). For a change without a black flash the player removes a still image only when the newer medium in its
      * region shows its first picture (or is stopped), not already with the StopMedia.
+     *
+     * transIn, transOut (Media::trans_in, trans_out): the player fades the still image out over the newer medium, with
+     * the trans_in of that one, else its own trans_out; if nothing follows, to the background with its trans_out. A
+     * medium with trans_out is therefore always frozen, without fill its StopMedia comes in the same poll().
      */
     struct FreezeMedia
     {
