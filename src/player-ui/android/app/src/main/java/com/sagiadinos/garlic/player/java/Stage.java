@@ -176,7 +176,7 @@ final class Stage extends FrameLayout
                         if (medium.fadesToColor() && !medium.colored)
                             medium.fadeToColor(this::settle);
                         else if (medium.trans_out > 0 && !medium.fadesToColor())
-                            medium.fadeOut(medium.trans_out, () -> faded(medium));
+                            medium.fadeOut(medium.trans_out, medium.trans_out_wipe, () -> faded(medium));
                         else
                             remove(medium.id);
                     }
@@ -193,7 +193,7 @@ final class Stage extends FrameLayout
                     if (medium == cover && !introduce && medium.leaving && medium.fadesToColor() && !medium.colored)
                         medium.fadeToColor(this::settle); // covered when it is done
                     else if (medium == cover && duration > 0)
-                        medium.fadeOut(duration, () -> faded(medium));
+                        medium.fadeOut(duration, introduce ? top.trans_in_wipe : medium.trans_out_wipe, () -> faded(medium));
                     else
                         medium.covered = true;
                 }

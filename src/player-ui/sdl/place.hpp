@@ -32,6 +32,12 @@ namespace player
      */
     SDL_FRect place(const SDL_FRect &area, float width, float height, const std::string &fit,
                     const std::string &media_align);
+
+    /**
+     * barWipe: the part of area an edge has gone over when share (0 to 1) of its way is done, or the rest of area.
+     * wipe: leftToRight, rightToLeft, topToBottom, bottomToTop. Both parts together are always the whole area.
+     */
+    SDL_Rect wipePart(const SDL_Rect &area, const std::string &wipe, float share, bool rest);
 }
 
 #endif // PLAYER_UI_SDL_PLACE_HPP

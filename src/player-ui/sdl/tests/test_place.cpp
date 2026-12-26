@@ -20,6 +20,7 @@
 #include <doctest/doctest.h>
 
 using player::place;
+using player::wipePart;
 
 namespace
 {
@@ -55,6 +56,26 @@ TEST_CASE("mediaAlign: the 9 positions, topLeft if unknown (garlic-lib)")
     CHECK(same(place(area, 100, 100, "", "bottommid"), {250, 150, 100, 100}));
     CHECK(same(place(area, 100, 100, "", "bottomright"), {400, 150, 100, 100}));
     CHECK(same(place(area, 100, 100, "", "nonsense"), {100, 50, 100, 100}));
+}
+
+TEST_CASE("barWipe: the part the edge has gone over and the rest")
+{
+    SDL_Rect whole{100, 50, 400, 200};
+    auto     part = [&](const char *wipe, float share, bool rest, SDL_Rect expected)
+    {
+        SDL_Rect result = wipePart(whole, wipe, share, rest);
+        return SDL_RectsEqual(&result, &expected);
+    };
+    CHECK(part("leftToRight", 0.25F, false, {100, 50, 100, 200}));
+    CHECK(part("leftToRight", 0.25F, true, {200, 50, 300, 200}));
+    CHECK(part("rightToLeft", 0.25F, false, {400, 50, 100, 200}));
+    CHECK(part("rightToLeft", 0.25F, true, {100, 50, 300, 200}));
+    CHECK(part("topToBottom", 0.25F, false, {100, 50, 400, 50}));
+    CHECK(part("topToBottom", 0.25F, true, {100, 100, 400, 150}));
+    CHECK(part("bottomToTop", 0.25F, false, {100, 200, 400, 50}));
+    CHECK(part("bottomToTop", 0.25F, true, {100, 50, 400, 150}));
+    CHECK(part("leftToRight", 0, true, whole));
+    CHECK(part("leftToRight", 1, true, {500, 50, 0, 200}));
 }
 
 TEST_CASE("video like a 16:9 film: meet with mediaAlign puts it to that side, slice is cut on the other")

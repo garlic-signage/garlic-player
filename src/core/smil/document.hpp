@@ -243,6 +243,9 @@ namespace garlic::core::smil
         std::chrono::milliseconds trans_out{0};
         std::string               trans_in_color;  // fadeFromColor: out of this color; empty = crossfade
         std::string               trans_out_color; // fadeToColor: into this color; empty = crossfade
+        // barWipe: where its edge goes, leftToRight, rightToLeft, topToBottom or bottomToTop; empty = crossfade
+        std::string trans_in_wipe;
+        std::string trans_out_wipe;
 
         // from <param name="…" value="…">
         std::string  log_content_id; // logContentId: contentId in the play log

@@ -97,6 +97,8 @@ namespace player
             /// transIn, transOut of the SMIL; the window sets the opacity before draw()
             [[nodiscard]] std::chrono::milliseconds transIn() const { return smil.trans_in; }
             [[nodiscard]] std::chrono::milliseconds transOut() const { return smil.trans_out; }
+            [[nodiscard]] const std::string        &transInWipe() const { return smil.trans_in_wipe; }
+            [[nodiscard]] const std::string        &transOutWipe() const { return smil.trans_out_wipe; }
             [[nodiscard]] const std::string        &transInColor() const { return smil.trans_in_color; }
             float                                   opacity = 1;
 
@@ -105,6 +107,8 @@ namespace player
                     bool                                  out = false;
                     std::chrono::steady_clock::time_point begin;
                     std::chrono::milliseconds             duration{0};
+                    std::string                           wipe{};    // barWipe, wipePart(); empty = opacity
+                    float                                 share = 0; // of the duration, at the last settleStills()
             };
             std::optional<Fade> fade;
             [[nodiscard]] bool  fadesOut() const { return fade && fade->out; }

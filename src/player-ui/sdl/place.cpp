@@ -74,4 +74,18 @@ namespace player
             fx = fy = 1;
         return {area.x + (area.w - w) * fx, area.y + (area.h - h) * fy, w, h};
     }
+
+    SDL_Rect wipePart(const SDL_Rect &area, const std::string &wipe, float share, bool rest)
+    {
+        bool     across   = wipe == "leftToRight" || wipe == "rightToLeft";
+        bool     reverse  = wipe == "rightToLeft" || wipe == "bottomToTop";
+        int      length   = across ? area.w : area.h;
+        int      done     = static_cast<int>(static_cast<float>(length) * std::clamp(share, 0.0F, 1.0F));
+        int      size     = rest ? length - done : done;
+        int      start    = rest == reverse ? 0 : length - size; // the edge starts at 0, reverse at the other end
+        SDL_Rect part     = area;
+        (across ? part.x : part.y) += start;
+        (across ? part.w : part.h) = size;
+        return part;
+    }
 }

@@ -18,6 +18,7 @@
 #include "player_window.hpp"
 
 #include "color.hpp"
+#include "place.hpp"
 #include "ui/look.hpp"
 #include "web_view.hpp"
 #ifdef PLAYER_SDL_WITH_MPV
@@ -622,6 +623,21 @@ namespace player
     /// The medium and the color over it (fadeToColor, fadeFromColor)
     void PlayerWindow::drawMedia(Media &media, const SDL_FRect &area)
     {
+        SDL_Rect clip;
+        SDL_GetRenderClipRect(renderer, &clip);
+        if (media.fade && !media.fade->wipe.empty())
+        {
+            SDL_Rect part = wipePart(clip, media.fade->wipe, media.fade->share, media.fade->out);
+            if (part.w <= 0 || part.h <= 0)
+                return;
+            SDL_SetRenderClipRect(renderer, &part);
+        }
+        drawWithTint(media, area);
+        SDL_SetRenderClipRect(renderer, &clip);
+    }
+
+    void PlayerWindow::drawWithTint(Media &media, const SDL_FRect &area)
+    {
         if (!media.frozen || !media.colored)
             media.draw(*renderer, area);
         if (media.tint <= 0 || !media.tint_color)
@@ -653,8 +669,8 @@ namespace player
     {
         std::vector<Media *> gone;
         auto                 now     = Clock::now();
-        auto                 fadeOut = [&](Media &media, std::chrono::milliseconds duration)
-        { media.fade = Media::Fade{true, now, duration}; };
+        auto                 fadeOut = [&](Media &media, std::chrono::milliseconds duration, const std::string &wipe)
+        { media.fade = Media::Fade{true, now, duration, wipe}; };
 
         for (Region &region : regions)
         {
@@ -684,7 +700,9 @@ namespace player
                 float share = std::chrono::duration<float>(now - media->fade->begin) / media->fade->duration;
                 if (share < 1)
                 {
-                    media->opacity = media->fade->out ? 1 - share : share;
+                    media->fade->share = share;
+                    if (media->fade->wipe.empty())
+                        media->opacity = media->fade->out ? 1 - share : share;
                     continue;
                 }
                 if (media->fade->out)
@@ -722,7 +740,7 @@ namespace player
                         if (media->fadesToColor() && !media->colored)
                             media->fadeToColor(now);
                         else if (media->transOut().count() > 0 && !media->fadesToColor())
-                            fadeOut(*media, media->transOut());
+                            fadeOut(*media, media->transOut(), media->transOutWipe());
                         else
                             gone.push_back(media);
                         dirty = true;
@@ -740,7 +758,7 @@ namespace player
                     if (media == cover && !introduce && media->leaving && media->fadesToColor() && !media->colored)
                         media->fadeToColor(now); // covered when it is done
                     else if (media == cover && duration.count() > 0)
-                        fadeOut(*media, duration);
+                        fadeOut(*media, duration, introduce ? top->transInWipe() : media->transOutWipe());
                     else
                         media->covered = true;
                     dirty = true;
@@ -756,8 +774,8 @@ namespace player
                 bool from_background = top->transIn().count() > 0 && cover == nullptr && !top->frozen &&
                                        !top->fadesFromColor();
                 if (from_background)
-                    top->fade = Media::Fade{false, now, top->transIn()};
-                top->opacity = from_background ? 0 : 1;
+                    top->fade = Media::Fade{false, now, top->transIn(), top->transInWipe()};
+                top->opacity = from_background && top->transInWipe().empty() ? 0 : 1;
                 dirty = true;
             }
         }

@@ -323,6 +323,8 @@ namespace
                         {"transOut", media.trans_out.count()},
                         {"transInColor", color(media.trans_in_color)},
                         {"transOutColor", color(media.trans_out_color)},
+                        {"transInWipe", media.trans_in_wipe},
+                        {"transOutWipe", media.trans_out_wipe},
                         {"regions", regions}};
             }
     };

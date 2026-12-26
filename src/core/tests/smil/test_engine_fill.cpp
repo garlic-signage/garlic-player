@@ -304,6 +304,38 @@ TEST_CASE("fadeToColor, fadeFromColor: the color, black if missing; not for othe
     CHECK(media(1).trans_out == 1s);
 }
 
+TEST_CASE("barWipe: where the edge goes; an unknown subtype is a crossfade")
+{
+    auto document = parse(R"(<smil><head>
+        <transition xml:id="default" type="barWipe" dur="2s"/>
+        <transition xml:id="left" type="barWipe" subtype="leftToRight" direction="reverse"/>
+        <transition xml:id="down" type="barWipe" subtype="topToBottom" direction="forward"/>
+        <transition xml:id="up" type="barWipe" subtype="topToBottom" direction="reverse"/>
+        <transition xml:id="unknown" type="barWipe" subtype="diagonal"/>
+        <transition xml:id="fade" type="fade" subtype="crossfade" direction="reverse"/></head><body>
+        <img src="1" dur="1s" transIn="default" transOut="left"/>
+        <video src="2" transIn="down" transOut="up"/>
+        <ref src="3" type="text/html" dur="1s" transIn="unknown" transOut="fade"/></body></smil>)");
+    REQUIRE(document.has_value());
+    auto media = [&](std::size_t i) { return std::get<Media>(document->body.children.at(i)); };
+    CHECK(media(0).trans_in_wipe == "leftToRight");
+    CHECK(media(0).trans_in == 2s);
+    CHECK(media(0).trans_in_color.empty());
+    CHECK(media(0).trans_out_wipe == "rightToLeft");
+    CHECK(media(1).trans_in_wipe == "topToBottom");
+    CHECK(media(1).trans_out_wipe == "bottomToTop");
+    CHECK(media(2).trans_in_wipe.empty());
+    CHECK(media(2).trans_in == 1s);
+    CHECK(media(2).trans_out_wipe.empty());
+}
+
+TEST_CASE("barWipe: transOut keeps the last picture, no fadeOut before the end")
+{
+    auto runner = EngineRunner::body(R"(<img xml:id="a" src="a.jpg" dur="3s" transOut="wipe"/>
+        <img xml:id="b" src="b.jpg" dur="1s"/>)", R"(<transition xml:id="wipe" type="barWipe" dur="1s"/>)");
+    CHECK(runner.run(10s) == "0s start a | 3s freeze a | 3s start b | 3s stop a | 4s stop b");
+}
+
 TEST_CASE("fadeToColor: begins before the end of dur, only in the last pass")
 {
     auto runner = EngineRunner::body(R"(<img xml:id="a" src="a.jpg" dur="3s" repeatCount="2" transOut="black"/>

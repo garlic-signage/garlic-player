@@ -309,11 +309,12 @@ The parser puts the `dur` of the `<transition>` (1 s if missing) into `Media::tr
 | `<transition>`                                  | Played as                                                    |
 |-------------------------------------------------|--------------------------------------------------------------|
 | `type="fade"`, `subtype="fadeToColor"` or `"fadeFromColor"`, `fadeColor` (black if missing) | through a color: `transIn` out of it, `transOut` into it (`trans_in_color`, `trans_out_color`) |
+| `type="barWipe"`, `subtype="leftToRight"` (default) or `"topToBottom"`, `direction="reverse"` for the other way | wipe: a straight edge goes over the region (`trans_in_wipe`, `trans_out_wipe`: `leftToRight`, `rightToLeft`, `topToBottom`, `bottomToTop`) |
 | everything else                                 | crossfade                                                    |
 
-### Crossfade
+### Crossfade and wipe
 
-The players fade, always with the still image of the ended medium, so one decoder is enough:
+The players fade or wipe, always with the still image of the ended medium, so one decoder is enough:
 
 | Situation                                                | What fades                                                     |
 |----------------------------------------------------------|----------------------------------------------------------------|
@@ -326,6 +327,8 @@ The players fade, always with the still image of the ended medium, so one decode
   (an unknown video length, a trigger, a container that cuts), and the picture stands still while it fades.
 - For `transOut` the engine sends `FreezeMedia` also without `fill`, and the `StopMedia` in the same `poll()`.
 - The fade starts with the first picture of the new medium, so its loading time does not shorten it.
+- `barWipe` runs in the same situations. Instead of getting transparent, the still image is cut off behind the edge, so
+  it works over a running video, an image and a web page alike.
 
 ### Through a color
 

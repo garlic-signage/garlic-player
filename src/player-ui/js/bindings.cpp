@@ -390,6 +390,8 @@ namespace player
                 result.set("transOut", static_cast<double>(media.trans_out.count()));
                 result.set("transInColor", media.trans_in_color); // empty: crossfade
                 result.set("transOutColor", media.trans_out_color);
+                result.set("transInWipe", media.trans_in_wipe); // empty: crossfade
+                result.set("transOutWipe", media.trans_out_wipe);
                 result.set("regions", regions);
                 return result;
             }

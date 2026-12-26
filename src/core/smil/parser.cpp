@@ -734,7 +734,8 @@ namespace garlic::core::smil
                 struct Transition
                 {
                     std::chrono::milliseconds dur{0};
-                    std::string               color; // fadeToColor, fadeFromColor; empty = crossfade
+                    std::string               color; // fadeToColor, fadeFromColor
+                    std::string               wipe;  // barWipe: where the edge goes; both empty = crossfade
                 };
                 std::map<std::string, Transition, std::less<>> transitions; // <transition> by id
 
@@ -777,7 +778,9 @@ namespace garlic::core::smil
                 /**
                  * <transition xml:id="fade" type="fade" dur="1s"/>, dur is 1 s if missing (SMIL).
                  * <transition xml:id="black" type="fade" subtype="fadeToColor" fadeColor="black"/>, the same with
-                 * fadeFromColor; black if missing. Every other type and subtype is played as crossfade.
+                 * fadeFromColor; black if missing.
+                 * <transition xml:id="wipe" type="barWipe" subtype="leftToRight" direction="reverse"/>, the same with
+                 * topToBottom; leftToRight and direction="forward" if missing. Every other type and subtype is played as crossfade.
                  */
                 void parseTransition(const xmlNode *node)
                 {
@@ -791,6 +794,14 @@ namespace garlic::core::smil
                         transition.color = attribute(node, "fadeColor").value_or("");
                         if (transition.color.empty())
                             transition.color = "black";
+                    }
+                    if (attribute(node, "type") == "barWipe")
+                    {
+                        bool reverse = attribute(node, "direction") == "reverse";
+                        if (!subtype || subtype == "leftToRight")
+                            transition.wipe = reverse ? "rightToLeft" : "leftToRight";
+                        else if (subtype == "topToBottom")
+                            transition.wipe = reverse ? "bottomToTop" : "topToBottom";
                     }
                     transitions[parseId(node)] = std::move(transition);
                 }
@@ -1112,6 +1123,8 @@ namespace garlic::core::smil
                     media.trans_in_color  = std::move(in.color);
                     media.trans_out       = out.dur;
                     media.trans_out_color = std::move(out.color);
+                    media.trans_in_wipe   = std::move(in.wipe);
+                    media.trans_out_wipe  = std::move(out.wipe);
 
                     if (kind == MediaKind::Brush)
                         readAttribute(node, "color", media.color);

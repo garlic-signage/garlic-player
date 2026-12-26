@@ -18,6 +18,17 @@ const MEDIA_ERROR = { notAvailable: 0, open: 1, playback: 2 };
 const IMAGE_FIT = { fill: 'fill', meet: 'contain', meetbest: 'scale-down', slice: 'cover' };
 
 /// One medium in one region, from StartMedia to StopMedia.
+/// barWipe: the element cut off completely when the edge has gone all the way
+const WIPED = {
+    leftToRight: 'inset(0 0 0 100%)', rightToLeft: 'inset(0 100% 0 0)',
+    topToBottom: 'inset(100% 0 0 0)', bottomToTop: 'inset(0 0 100% 0)',
+};
+/// and before the edge begins to bring it in
+const NOT_YET = {
+    leftToRight: WIPED.rightToLeft, rightToLeft: WIPED.leftToRight,
+    topToBottom: WIPED.bottomToTop, bottomToTop: WIPED.topToBottom,
+};
+
 class Media {
     id;
     kind;     // image, video, audio, web, brush
@@ -35,6 +46,8 @@ class Media {
     transOut;
     transInColor;    // '': crossfade
     transOutColor;
+    transInWipe;     // key of WIPED, '': crossfade
+    transOutWipe;
     tint = null;     // the element with the color over the medium
     tinting = false; // fades into the color of its transOut
     colored = false; // has done so: nothing but the color is visible
@@ -54,6 +67,8 @@ class Media {
         this.transOut = event.transOut ?? 0;
         this.transInColor = event.transInColor ?? '';
         this.transOutColor = event.transOutColor ?? '';
+        this.transInWipe = event.transInWipe ?? '';
+        this.transOutWipe = event.transOutWipe ?? '';
         this.#reports = reports;
 
         if (this.kind === 'web')
@@ -166,15 +181,17 @@ class Media {
 
     fadeIn() {
         this.element.style.opacity = '';
-        this.element.animate([{ opacity: 0 }, { opacity: 1 }], { duration: this.transIn });
+        this.element.animate(this.transInWipe === '' ? [{ opacity: 0 }, { opacity: 1 }]
+            : [{ clipPath: NOT_YET[this.transInWipe] }, { clipPath: 'inset(0)' }], { duration: this.transIn });
     }
 
-    /// done: afterwards; the element is opaque again then
-    fadeOut(duration, done) {
+    /// wipe: key of WIPED, '' = gets transparent; done: afterwards; the element is opaque and whole again then
+    fadeOut(duration, wipe, done) {
         this.fading = true;
         // the color covers the picture completely then, which is hidden (Region)
         const element = this.colored ? this.tint : this.element;
-        this.#fade = element.animate([{ opacity: 1 }, { opacity: 0 }], { duration, fill: 'forwards' });
+        this.#fade = element.animate(wipe === '' ? [{ opacity: 1 }, { opacity: 0 }]
+            : [{ clipPath: 'inset(0)' }, { clipPath: WIPED[wipe] }], { duration, fill: 'forwards' });
         this.#fade.onfinish = () => {
             this.cancelFade();
             done();
@@ -421,7 +438,7 @@ class Region {
                     if (media.transOut > 0 && media.transOutColor !== '' && !media.colored)
                         media.fadeToColor(() => this.settle());
                     else if (media.transOut > 0 && media.transOutColor === '')
-                        media.fadeOut(media.transOut, () => this.#faded(media));
+                        media.fadeOut(media.transOut, media.transOutWipe, () => this.#faded(media));
                     else
                         this.remove(media.id);
                 }
@@ -438,7 +455,7 @@ class Region {
                 if (media === cover && !introduce && media.leaving && intoColor && !media.colored)
                     media.fadeToColor(() => this.settle()); // covered when it is done
                 else if (media === cover && duration > 0)
-                    media.fadeOut(duration, () => this.#faded(media));
+                    media.fadeOut(duration, introduce ? top.transInWipe : media.transOutWipe, () => this.#faded(media));
                 else
                     media.covered = true;
             }
