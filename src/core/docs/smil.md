@@ -244,6 +244,7 @@ created a `TUnknown` that was skipped like a missing medium (100 ms in a `seq`, 
 | `dur`         | `dur`                 | `None` (missing), `Clock`, `Indefinite` (`indefinite` or empty), `Media` |
 | `repeatCount` | `repeat_count`, `repeat_indefinite` | 1; `indefinite`; `2.5` → 2; below 1 → 1              |
 | `restart`     | `restart`             | `Always` if missing; `always`, `never`, anything else `WhenNotActive` |
+| `fill`, `fillDefault` | `fill`      | `Remove` if missing, see [fill](#fill)                             |
 
 - Time values: `01:30:00.5`, `1:30`, `2h`, `1.5min`, `90s`, `500ms`, `90` (seconds). Offsets in `begin`/`end`
   may have a sign (`-2s`). Negative durations become 0. An unknown unit (`30d`) is 0 like in garlic-lib. Like
@@ -255,6 +256,40 @@ created a `TUnknown` that was skipped like a missing medium (100 ms in a `seq`, 
 - In a list with several values `indefinite` is ignored.
 - `None` and `Indefinite` are different: garlic-lib skipped an image without `dur` and `end`, but showed an image
   with `dur="indefinite"` forever.
+
+### fill
+
+What stays on the screen when an element has ended. The parser resolves `fill` and `fillDefault` to one `Fill` per
+element, so the engine knows only four values:
+
+| `Fill`       | The last picture stays until                                                                   |
+|--------------|------------------------------------------------------------------------------------------------|
+| `Remove`     | nothing stays                                                                                  |
+| `Freeze`     | the next element of the `seq` or `excl` begins, at the latest until the simple duration of the parent ends (in a `par` always until then) |
+| `Hold`       | the simple duration of the parent ends, also in a `seq`                                        |
+| `Transition` | the next medium starts in its region, also in the next run of a repeating parent; at the latest until the parent ends |
+
+- `fill` missing or `default`: the `fillDefault` of the element itself or of the nearest container around it. None
+  there either: `Remove`. SMIL has `auto` as default; the players always removed ended media, so this stays.
+- `auto`: `Freeze` if the element has neither `dur`, `end` nor `repeatCount`, else `Remove`.
+- On a container it says what happens to the pictures in it when it ends: those that still play are cut and frozen,
+  those that are frozen already stay. With `Remove` all of them go, whatever their own `fill` is.
+- `transition` counts on containers too (SMIL ignores it there), so `<body fillDefault="transition">` shows no gap
+  between nested playlists either.
+- Audio, commands and failed media have no picture and are always removed.
+
+How the engine does it: a medium that ends asks `keepPicture()`. If its picture stays, it becomes a `Still` and the
+player gets `FreezeMedia` instead of `StopMedia`. For the engine the medium has ended like any other one (play log,
+triggers, `MediaSource::release()`); the list of stills only knows what is to be removed later. `elementBegun()`,
+`regionTaken()`, the end of a run and the end of a container (`leaveStills()`) take stills out of it. Their `StopMedia`
+come last in `poll()`, after the `StartMedia`:
+
+```
+freeze a | start b | stop a
+```
+
+So the player still has the old picture when the new medium comes. It removes the still image only when the new medium
+in the region shows its first picture; that is what avoids the black flash.
 
 ### begin and end values
 
@@ -381,7 +416,7 @@ engine.start();
 while (running)
 {
     for (const Command &command : engine.poll())
-        std::visit(player, command);               // StartMedia, StopMedia, RepeatMedia, PauseMedia, ResumeMedia
+        std::visit(player, command);               // StartMedia, FreezeMedia, StopMedia, RepeatMedia …
     sleepUntil(engine.nextDeadline());             // or until the player reports something
 }
 // from the player: engine.mediaFinished(id), engine.mediaFailed(id, error, reason)
@@ -395,6 +430,7 @@ manager parses it first and swaps document and engine only if it is valid; a bro
 | Engine → player | Meaning                                                                      |
 |-----------------|------------------------------------------------------------------------------|
 | `StartMedia`    | show instance `id`: `media` (kind, fit, soundLevel …), `source`, `regions`   |
+| `FreezeMedia`   | [fill](#fill): instance `id` has ended; keep its last picture as a still image until its `StopMedia` and free the rest (decoder, web page, file) |
 | `StopMedia`     | remove instance `id`                                                         |
 | `RepeatMedia`   | `repeatCount`: play instance `id` again from the beginning (video, audio); an image just stays |
 | `PauseMedia`, `ResumeMedia` | `excl`: an element is paused by another one and resumed later     |

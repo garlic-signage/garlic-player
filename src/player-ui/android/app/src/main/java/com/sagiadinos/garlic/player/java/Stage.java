@@ -40,6 +40,9 @@ import java.util.List;
  * What the player shows, like the stage of the JS player and the PlayerWindow of the sdl player: the regions of the
  * current layout by z-index (bottom first), placed relative to the screen, with background color and image; the media
  * of an instance in each of its regions, the newest on top. Only the topmost medium with a picture is visible.
+ *
+ * fill: a frozen medium stays as still image. It lies over the next medium until that one has its first picture, so
+ * there is no black flash between them; only then it goes, even if its stop came before.
  */
 final class Stage extends FrameLayout
 {
@@ -99,6 +102,40 @@ final class Stage extends FrameLayout
             update();
         }
 
+        /** fill: the medium has ended, its last picture stays; done when its decoder is free */
+        void freeze(long id, Runnable done)
+        {
+            Media medium = find(id);
+            if (medium == null || !medium.hasPicture() || !medium.picture)
+            {
+                remove(id);
+                done.run();
+                return;
+            }
+            medium.frozen = true;
+            medium.freeze(done);
+        }
+
+        /** The stop of the core: a still image waits for settle() */
+        void stop(long id)
+        {
+            Media medium = find(id);
+            if (medium != null && medium.frozen)
+                medium.leaving = true;
+            else
+                remove(id);
+        }
+
+        /** Removes the still images nobody needs any more: nothing came after them, or it has its first picture */
+        void settle()
+        {
+            Media top = top();
+            for (Media medium : new ArrayList<>(media))
+                if (medium.frozen && (!medium.picture || (medium.leaving && (medium == top || top.picture))))
+                    remove(medium.id);
+            update();
+        }
+
         void raise(Media medium)
         {
             media.remove(medium);
@@ -110,22 +147,40 @@ final class Stage extends FrameLayout
 
         void clear()
         {
-            for (Media medium : media)
+            for (Media medium : new ArrayList<>(media))
                 medium.stop();
             media.clear();
             removeAllViews();
         }
 
-        /** The topmost medium with a picture is visible, a paused web page not (like the JS player) */
-        void update()
+        private Media top()
         {
             Media top = null;
             for (Media medium : media)
                 if (medium.hasPicture())
                     top = medium;
+            return top;
+        }
+
+        /**
+         * The topmost medium with a picture is visible, a paused web page not (like the JS player). Until it has its
+         * first picture the last still image lies over it: over, because the SurfaceView of a video punches its hole
+         * into everything under it before the first frame comes.
+         */
+        void update()
+        {
+            Media top   = top();
+            Media still = null;
+            if (top != null && !top.picture)
+                for (Media medium : media)
+                    if (medium.frozen && medium.picture)
+                        still = medium;
             for (Media medium : media)
                 if (medium.view() != null)
-                    medium.view().setVisibility(medium == top && !(medium.kind.equals("web") && medium.paused) ? VISIBLE : INVISIBLE);
+                    medium.view().setVisibility((medium == top || medium == still) &&
+                                                !(medium.kind.equals("web") && medium.paused) ? VISIBLE : INVISIBLE);
+            if (still != null && getChildAt(getChildCount() - 1) != still.view())
+                still.view().bringToFront();
         }
 
         Media topMedium()
@@ -159,7 +214,8 @@ final class Stage extends FrameLayout
         List<String> lines = new ArrayList<>();
         for (Region region : regions)
             for (Media medium : region.media)
-                lines.add(region.name + ": " + medium.label);
+                if (!medium.frozen)
+                    lines.add(region.name + ": " + medium.label);
         return lines;
     }
 
@@ -204,7 +260,14 @@ final class Stage extends FrameLayout
     void stop(long id)
     {
         for (Region region : regions)
-            region.remove(id);
+            region.stop(id);
+    }
+
+    /** After the events of the core, and when a medium has its first picture */
+    void settle()
+    {
+        for (Region region : regions)
+            region.settle();
     }
 
     void clearAll()

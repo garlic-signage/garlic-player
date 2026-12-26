@@ -607,6 +607,35 @@ namespace garlic::core::smil
             return timing;
         }
 
+        /// fillDefault of an element, or the inherited one if it has none ("inherit" or not readable).
+        std::string parseFillDefault(const xmlNode *node, const std::string &inherited)
+        {
+            std::string value = attribute(node, "fillDefault").value_or("");
+            bool        known = value == "remove" || value == "freeze" || value == "hold" || value == "transition" ||
+                         value == "auto";
+            return known ? value : inherited;
+        }
+
+        /**
+         * <… fill="remove|freeze|hold|transition|auto|default">. Missing or "default": fill_default decides.
+         * "auto" (SMIL): freeze if the element has neither dur, end nor repeatCount, else remove.
+         */
+        Fill parseFill(const xmlNode *node, const Timing &timing, const std::string &fill_default)
+        {
+            std::string value = attribute(node, "fill").value_or("");
+            if (value != "remove" && value != "freeze" && value != "hold" && value != "transition" && value != "auto")
+                value = fill_default;
+            if (value == "auto")
+            {
+                bool timed = attribute(node, "dur") || attribute(node, "repeatCount") || !timing.end.empty();
+                return timed ? Fill::Remove : Fill::Freeze;
+            }
+            return value == "freeze"       ? Fill::Freeze
+                   : value == "hold"       ? Fill::Hold
+                   : value == "transition" ? Fill::Transition
+                                           : Fill::Remove;
+        }
+
         // ------------------------------------------------------------------ media
 
         /**
@@ -699,7 +728,8 @@ namespace garlic::core::smil
                 }
 
             private:
-                int generated_ids = 0;
+                int         generated_ids = 0;
+                std::string fill_default  = "remove"; // fillDefault of the container that is being read
 
                 /// id, xml:id (SMIL 3.0) or "<tag>_<line>_<number>" if the SMIL has none.
                 std::string parseId(const xmlNode *node)
@@ -859,6 +889,12 @@ namespace garlic::core::smil
                     container.kind   = kind;
                     container.id     = parseId(node);
                     container.timing = parseTiming(node, parent);
+
+                    // fillDefault counts for the element itself and everything in it
+                    std::string outer_default = fill_default;
+                    fill_default              = parseFillDefault(node, outer_default);
+                    container.timing.fill     = parseFill(node, container.timing, fill_default);
+
                     readAttribute(node, "title", container.title);
                     readAttribute(node, "expr", container.expr);
                     if (kind == ContainerKind::Par || kind == ContainerKind::Excl)
@@ -868,6 +904,7 @@ namespace garlic::core::smil
                         parsePriorityClasses(node, container, head);
                     else
                         parseChildren(node, container, head);
+                    fill_default = std::move(outer_default);
                     return container;
                 }
 
@@ -963,7 +1000,10 @@ namespace garlic::core::smil
                     if (value("lower") == "never")
                         priority_class.lower = Interrupt::Never;
 
+                    std::string outer_default = fill_default;
+                    fill_default              = parseFillDefault(node, outer_default);
                     parseChildren(node, priority_class, head);
+                    fill_default = std::move(outer_default);
                     return priority_class;
                 }
 
@@ -1020,6 +1060,7 @@ namespace garlic::core::smil
                     media.kind   = kind;
                     media.id     = parseId(node);
                     media.timing = parseTiming(node, parent);
+                    media.timing.fill = parseFill(node, media.timing, parseFillDefault(node, fill_default));
                     readAttribute(node, "title", media.title);
                     readAttribute(node, "expr", media.expr);
                     readAttribute(node, "region", media.region);

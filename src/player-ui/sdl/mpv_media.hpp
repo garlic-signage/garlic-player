@@ -63,6 +63,8 @@ namespace player
             void resume() override;
             void repeat() override;
             void update() override;
+            [[nodiscard]] bool hasPicture() const override { return !is_video || has_picture; }
+            void freeze() override;
             void draw(SDL_Renderer &renderer, const SDL_FRect &area) override;
 
         private:
@@ -73,6 +75,7 @@ namespace player
             bool                playing = false; // between start() and the end; an end after stop() is no end
             bool                started = false; // played since the last loadfile: an error now is a playback error
             bool                new_frame = false;
+            bool                has_picture = false; // a frame was drawn into the texture
             int                 video_width  = 0; // as shown, from mpv (dwidth, dheight); 0 until it knows
             int                 video_height = 0;
 
@@ -84,7 +87,11 @@ namespace player
 
             void command(std::initializer_list<const char *> args);
             bool prepareFrame(int width, int height);
+            void releaseFramebuffer();
             void releaseFrame();
+            void closeMpv();
+            /// fill: the last frame is needed after the end of the video
+            [[nodiscard]] bool keepsPicture() const { return smil.timing.fill != garlic::core::smil::Fill::Remove; }
             static void wake(void *self);
     };
 }

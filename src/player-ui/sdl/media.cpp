@@ -78,6 +78,8 @@ namespace player
                         report(Outcome::OpenFailed, "cannot convert image " + source + ": " + SDL_GetError());
                 }
 
+                [[nodiscard]] bool hasPicture() const override { return image != nullptr; }
+
                 void draw(SDL_Renderer &target, const SDL_FRect &area) override
                 {
                     if (image == nullptr)
@@ -177,9 +179,11 @@ namespace player
 
                 void start() override { view->load(fileUrl(source)); }
                 void stop() override { view->stop(); }
+                void freeze() override { view->freeze(); }
+                [[nodiscard]] bool hasPicture() const override { return view->hasPicture(); }
                 void draw(SDL_Renderer &target, const SDL_FRect &area) override { view->draw(target, area); }
 
-                [[nodiscard]] bool interactive() const override { return true; }
+                [[nodiscard]] bool interactive() const override { return !frozen; }
                 void input(const SDL_Event &event, float x, float y) override { view->input(event, x, y); }
 
             private:

@@ -153,6 +153,7 @@ namespace player
                 for (auto &[index, media] : instance.shown)
                     media->update();
             report();
+            removeStills();
 
             now = Clock::now();
             if (hold_until && now >= *hold_until)
@@ -451,6 +452,7 @@ namespace player
     {
         std::visit(Overloaded{
                        [this](const smil::StartMedia &e) { start(e); },
+                       [this](const smil::FreezeMedia &e) { freeze(e.id); },
                        [this](const smil::StopMedia &e) { stop(e.id); },
                        [this](const smil::RepeatMedia &e) { forEach(e.id, &Media::repeat); },
                        [this](const smil::PauseMedia &e) { forEach(e.id, &Media::pause); },
@@ -563,7 +565,64 @@ namespace player
         }
     }
 
+    /// fill: the medium has ended, its last picture stays until the stop; without a picture it goes at once
+    void PlayerWindow::freeze(smil::InstanceId id)
+    {
+        auto it = instances.find(id);
+        if (it == instances.end())
+            return;
+        bool picture = false;
+        for (auto &[index, media] : it->second.shown)
+        {
+            if (media.get() == web_focus)
+                setWebFocus(nullptr);
+            if (!media->visible() || !media->hasPicture())
+            {
+                media->stop();
+                std::erase(regions[index].stack, media.get());
+                continue;
+            }
+            media->freeze();
+            media->frozen = true;
+            picture       = true;
+        }
+        std::erase_if(it->second.shown, [](const auto &shown) { return !shown.second->frozen; });
+        std::erase_if(deferred, [id](const Deferred &each) { return each.id == id; });
+        if (!picture)
+            instances.erase(it);
+    }
+
+    /// A still image does not go at once: the medium after it, which the core started before, may have no picture yet
     void PlayerWindow::stop(smil::InstanceId id)
+    {
+        auto it = instances.find(id);
+        if (it == instances.end() || it->second.shown.empty() || !it->second.shown.front().second->frozen)
+            return remove(id);
+        for (auto &[index, media] : it->second.shown)
+            media->leaving = true;
+    }
+
+    /// Stopped still images go when nothing came after them in their region, or when it has its first picture.
+    void PlayerWindow::removeStills()
+    {
+        for (auto it = instances.begin(); it != instances.end();)
+        {
+            bool erased = std::erase_if(it->second.shown,
+                                        [this](const auto &shown)
+                                        {
+                                            const auto &[index, media] = shown;
+                                            auto &stack                = regions[index].stack;
+                                            if (!media->leaving || !stack.back()->hasPicture())
+                                                return false;
+                                            std::erase(stack, media.get());
+                                            return true;
+                                        }) > 0;
+            dirty = dirty || erased;
+            it    = erased && it->second.shown.empty() ? instances.erase(it) : std::next(it);
+        }
+    }
+
+    void PlayerWindow::remove(smil::InstanceId id)
     {
         blank_screen.end(static_cast<int>(id));
         auto it = instances.find(id);
@@ -662,7 +721,7 @@ namespace player
     void PlayerWindow::clear()
     {
         while (!instances.empty())
-            stop(instances.begin()->first);
+            remove(instances.begin()->first);
     }
 
     /// What the media reported, after the event that caused it
@@ -798,6 +857,8 @@ namespace player
         for (const auto &[id, instance] : instances)
             for (const auto &[index, media] : instance.shown)
             {
+                if (media->frozen)
+                    continue;
                 const smil::Region &definition = *regions[index].definition;
                 lines.push_back((definition.region_name.empty() ? definition.id : definition.region_name) + ": " +
                                 media->label());
@@ -963,7 +1024,17 @@ namespace player
             drawBackground(region.background, region.definition->background_color,
                            region.definition->background_repeat, area);
             if (!region.stack.empty())
+            {
                 region.stack.back()->draw(*renderer, area);
+                // until its first picture the still image of the medium before stays over it (fill)
+                if (!region.stack.back()->hasPicture())
+                    for (auto media = region.stack.rbegin(); media != region.stack.rend(); ++media)
+                        if ((*media)->frozen)
+                        {
+                            (*media)->draw(*renderer, area);
+                            break;
+                        }
+            }
         }
         SDL_SetRenderClipRect(renderer, nullptr);
         drawLoading();

@@ -11,6 +11,7 @@ add_executable(garlic_core_smil_tests
     test_engine_containers.cpp
     test_engine_timing.cpp
     test_engine_excl.cpp
+    test_engine_fill.cpp
     test_engine_triggers.cpp
     test_golden.cpp
 )

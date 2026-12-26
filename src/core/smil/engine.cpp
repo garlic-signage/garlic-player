@@ -72,7 +72,10 @@ namespace garlic::core::smil
 
     void Engine::stop()
     {
+        cut = Cut{0, Fill::Remove, false}; // nothing stays, whatever fill says
         stopChildren(0);
+        cut.reset();
+        releaseStills([](const Still &) { return true; });
         Runtime &body = nodes[0];
         body.state    = State::Ended;
         ++body.activation;
@@ -100,7 +103,7 @@ namespace garlic::core::smil
                         mediaSimpleEnd(event.node);
                     else
                     {
-                        stopChildren(event.node); // the dur of the container cuts its children
+                        cutChildren(event.node, mayRepeat(event.node)); // the dur of the container cuts its children
                         containerSimpleEnd(event.node);
                     }
                     break;
@@ -124,12 +127,15 @@ namespace garlic::core::smil
         }
         event_time.reset();
         clock_snapshot.reset();
+        for (InstanceId id : released) // after the starts: the player still has the old picture when the new one comes
+            pending.emplace_back(StopMedia{id});
+        released.clear();
         return std::exchange(pending, {});
     }
 
     std::optional<steady_clock::time_point> Engine::nextDeadline() const
     {
-        if (!pending.empty())
+        if (!pending.empty() || !released.empty())
             return clock.monotonic();
         if (schedule.empty())
             return std::nullopt;
@@ -661,7 +667,10 @@ namespace garlic::core::smil
     {
         Runtime &n = nodes[node];
         if (n.container)
+        {
             announceEnd(node);
+            leaveStills(node);
+        }
         ++n.generation;
         if (n.pending_begins > 0 || n.open_begin)
             n.state = State::Waiting;
@@ -698,8 +707,10 @@ namespace garlic::core::smil
                 endMedia(node);
             else
             {
-                stopChildren(node);
+                cutChildren(node, false);
                 announceEnd(node);
+                if (!cut) // otherwise the outer container decides
+                    leaveStills(node);
             }
         }
         if (n.paused) // its frozen events are void
@@ -745,6 +756,7 @@ namespace garlic::core::smil
         c.state             = State::Active;
         c.skipping          = false;
         c.remaining_repeats = c.container->timing.repeat_count;
+        elementBegun(container);
         announceBegin(container); // garlic-lib fired begin triggers of containers only with a dur
         beginRun(container, elapsed);
     }
@@ -845,7 +857,7 @@ namespace garlic::core::smil
                                   (par.endsync == EndSync::Element && idOf(child) == par.endsync_id);
                 if (by_endsync && !hasDur(par.timing))
                 {
-                    stopChildren(container);
+                    cutChildren(container, mayRepeat(container));
                     containerSimpleEnd(container);
                     return;
                 }
@@ -868,7 +880,7 @@ namespace garlic::core::smil
                                   (x.endsync == EndSync::Element && idOf(child) == x.endsync_id);
                 if (by_endsync && !hasDur(x.timing) && !interrupting)
                 {
-                    stopChildren(excl);
+                    cutChildren(excl, mayRepeat(excl));
                     containerSimpleEnd(excl);
                     return;
                 }
@@ -919,6 +931,9 @@ namespace garlic::core::smil
         {
             if (!c.container->timing.repeat_indefinite)
                 --c.remaining_repeats;
+            // the simple duration is over: only "transition" bridges the time to the first medium of the next run
+            releaseStills([&](const Still &still)
+                          { return still.fill != Fill::Transition && contains(container, still.holder); });
             beginRun(container, milliseconds(0));
             return;
         }
@@ -941,6 +956,134 @@ namespace garlic::core::smil
         }
         nodes[container].playing.reset();
         nodes[container].queue.clear();
+    }
+
+    /// stopChildren() for a container that ends: the outermost one decides with its fill what stays of all of them.
+    void Engine::cutChildren(std::size_t container, bool repeats)
+    {
+        bool outermost = !cut;
+        if (outermost)
+            cut = Cut{container, timingOf(container).fill, repeats};
+        stopChildren(container);
+        if (outermost)
+            cut.reset();
+    }
+
+    // ------------------------------------------------------------------ fill
+
+    /// The time container that limits how long a picture of the element stays: a priorityClass has no timing.
+    std::size_t Engine::holderOf(std::size_t node) const
+    {
+        std::size_t parent = nodes[node].parent;
+        return nodes[parent].container->kind == ContainerKind::PriorityClass ? nodes[parent].parent : parent;
+    }
+
+    /// Is node the container itself or somewhere in it?
+    bool Engine::contains(std::size_t container, std::size_t node) const
+    {
+        while (node != container && node != 0)
+            node = nodes[node].parent;
+        return node == container;
+    }
+
+    namespace
+    {
+        bool hasPicture(const Media &media)
+        {
+            return media.kind != MediaKind::Audio && media.kind != MediaKind::Command;
+        }
+    }
+
+    /**
+     * A medium ends: does its last picture stay? Then it is remembered as Still.
+     *   it ends by itself                 its own fill decides
+     *   an ending container cuts it       the fill of the container decides, the medium's own time does not go on
+     *   only a run of the container ends  only "transition" stays, until the next run shows something
+     */
+    bool Engine::keepPicture(std::size_t node)
+    {
+        const Runtime &m = nodes[node];
+        if (m.failed || !hasPicture(*m.media))
+            return false;
+
+        std::size_t origin = node;
+        Fill        fill   = m.media->timing.fill;
+        if (cut && cut->repeats)
+        {
+            if (fill != Fill::Transition)
+                return false;
+        }
+        else if (cut)
+        {
+            origin = cut->container;
+            fill   = cut->fill;
+        }
+        if (fill == Fill::Remove)
+            return false;
+        stills.push_back({m.instance, node, origin, holderOf(origin), fill});
+        return true;
+    }
+
+    template <typename Condition>
+    void Engine::releaseStills(Condition condition)
+    {
+        std::erase_if(stills,
+                      [&](const Still &still)
+                      {
+                          if (!condition(still))
+                              return false;
+                          released.push_back(still.instance);
+                          return true;
+                      });
+    }
+
+    /// A container has ended: with fill="remove" the pictures in it go, otherwise they stay as long as its fill says.
+    void Engine::leaveStills(std::size_t container)
+    {
+        Fill fill = timingOf(container).fill;
+        if (fill == Fill::Remove)
+        {
+            releaseStills([&](const Still &still) { return contains(container, still.holder); });
+            return;
+        }
+        for (Still &still : stills)
+            if (contains(container, still.holder))
+            {
+                still.origin = container;
+                still.holder = holderOf(container);
+                still.fill   = fill;
+            }
+    }
+
+    /**
+     * An element begins (or is resumed): in a seq or excl it ends the "freeze" of the others, everywhere the picture of
+     * its own last interval. A skipped element shows nothing and does not count, so the picture bridges it.
+     */
+    void Engine::elementBegun(std::size_t node)
+    {
+        std::size_t holder        = holderOf(node);
+        bool        one_at_a_time = nodes[holder].container->kind != ContainerKind::Par;
+        releaseStills(
+            [&](const Still &still)
+            {
+                return still.holder == holder && still.fill != Fill::Transition &&
+                       (still.origin == node || (one_at_a_time && still.fill == Fill::Freeze));
+            });
+    }
+
+    /// A medium is shown: it ends "transition" in its regions, wherever in the tree the old picture comes from.
+    void Engine::regionTaken(std::size_t node)
+    {
+        if (!hasPicture(*nodes[node].media))
+            return;
+        auto regions = regionsOf(*nodes[node].media);
+        releaseStills(
+            [&](const Still &still)
+            {
+                return still.fill == Fill::Transition &&
+                       std::ranges::any_of(regionsOf(*nodes[still.node].media), [&](std::size_t region)
+                                           { return std::ranges::find(regions, region) != regions.end(); });
+            });
     }
 
     // ------------------------------------------------------------------ excl
@@ -1116,6 +1259,11 @@ namespace garlic::core::smil
             if (nodes[member].media && nodes[member].state == State::Active && !nodes[member].skipping)
                 pending.emplace_back(ResumeMedia{nodes[member].instance});
         nodes[node].paused = false;
+
+        elementBegun(node);
+        for (std::size_t member : members)
+            if (nodes[member].media && nodes[member].state == State::Active && !nodes[member].skipping)
+                regionTaken(member);
     }
 
     // ------------------------------------------------------------------ media
@@ -1177,6 +1325,8 @@ namespace garlic::core::smil
         pending.emplace_back(StartMedia{m.instance, &media, std::move(source), regionsOf(media)});
         if (has_clock)
             at(timeBase() + dur.value - elapsed, node, EventType::SimpleEnd);
+        elementBegun(node);
+        regionTaken(node);
         announceBegin(node);
     }
 
@@ -1207,7 +1357,7 @@ namespace garlic::core::smil
     }
 
     /**
-     * Stop command and play log of the current instance. If its start has not been handed to the player yet (it ends in
+     * Stop command (or freeze command, see fill) and play log of the current instance. If its start has not been handed to the player yet (it ends in
      * the same poll() it began, e.g. displaced at once in an excl), both are dropped: it was never visible.
      */
     void Engine::endMedia(std::size_t node)
@@ -1240,7 +1390,10 @@ namespace garlic::core::smil
                           const auto *pause  = std::get_if<PauseMedia>(&command);
                           return (resume && resume->id == m.instance) || (pause && pause->id == m.instance);
                       });
-        pending.emplace_back(StopMedia{m.instance});
+        if (keepPicture(node))
+            pending.emplace_back(FreezeMedia{m.instance});
+        else
+            pending.emplace_back(StopMedia{m.instance});
         if (!m.failed && !m.media->log_content_id.empty())
             logger.played(m.media->log_content_id, m.started_at);
     }

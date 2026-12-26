@@ -21,10 +21,14 @@ import android.annotation.SuppressLint;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
 import android.graphics.Color;
 import android.media.MediaPlayer;
 import android.net.Uri;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.DisplayMetrics;
+import android.view.PixelCopy;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
 import android.view.View;
@@ -32,6 +36,7 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
 
 import androidx.annotation.NonNull;
@@ -50,6 +55,7 @@ abstract class Media
     {
         void finished(long id);
         void failed(long id, int error, String reason);
+        void pictureShown(); // a medium has its first picture: the still image over it may go
     }
 
     /// Why a medium failed, smil::MediaError of the core: the events MEDIA_NOT_AVAILABLE, _OPEN_ERROR, _PLAYBACK_ERROR
@@ -63,6 +69,9 @@ abstract class Media
     final boolean primary;
     final Reports reports;
     boolean       paused;
+    boolean       picture; // has its first picture
+    boolean       frozen;  // fill: ended, only its last picture is still shown
+    boolean       leaving; // frozen and stopped: goes when the medium after it has its first picture
     private boolean done;
 
     Media(long id, String kind, String label, boolean primary, Reports reports)
@@ -82,6 +91,44 @@ abstract class Media
     void resume() { paused = false; }
     void replay() {}
     boolean hasPicture() { return view() != null; }
+
+    /**
+     * FreezeMedia (fill): the last picture stays, everything else is freed (decoder, web page). done runs when that has
+     * happened, maybe at once; the caller starts nothing before, so there are never two decoders. If there is no
+     * picture after all, picture is false then.
+     */
+    void freeze(Runnable done) { done.run(); }
+
+    void firstPicture()
+    {
+        if (picture || frozen)
+            return;
+        picture = true;
+        reports.pictureShown();
+    }
+
+    /** An ImageView that fills its place */
+    static ImageView still(Context context, Bitmap bitmap)
+    {
+        ImageView image = new ImageView(context);
+        image.setScaleType(ImageView.ScaleType.FIT_XY);
+        image.setImageBitmap(bitmap);
+        return image;
+    }
+
+    /** null if the memory does not suffice: then there is no still image, the player goes on */
+    static Bitmap bitmap(int width, int height)
+    {
+        try
+        {
+            return Bitmap.createBitmap(Math.max(1, width), Math.max(1, height), Bitmap.Config.ARGB_8888);
+        }
+        catch (OutOfMemoryError error)
+        {
+            android.util.Log.w("garlic-player", "no memory for a still image " + width + "x" + height);
+            return null;
+        }
+    }
 
     void finished()
     {
@@ -158,6 +205,7 @@ abstract class Media
             }
             image.setImageBitmap(bitmap);
             frame.setContentSize(bounds.outWidth, bounds.outHeight); // fit by the original size
+            firstPicture();
         }
 
         @Override
@@ -184,6 +232,12 @@ abstract class Media
         private final float       volume;
         private MediaPlayer       player;
         private boolean           prepared;
+        private Runnable          freezing; // from freeze() until the decoder is free
+        private final Handler     ui = new Handler(Looper.getMainLooper());
+
+        private static final long FIRST_FRAME_MS  = 500;  // devices that do not report the first frame
+        private static final long STILL_DRAWN_MS  = 50;   // the still image is on the screen, three frames
+        private static final long COPY_TIMEOUT_MS = 1000;
 
         AudioVideo(Context context, long id, String kind, String label, boolean primary, Reports reports, String source,
                    String fit, String align, double volume)
@@ -217,6 +271,15 @@ abstract class Media
                 prepared = true;
                 if (!paused)
                     mp.start();
+                ui.postDelayed(() -> {
+                    if (player == mp)
+                        firstPicture();
+                }, FIRST_FRAME_MS);
+            });
+            player.setOnInfoListener((mp, what, extra) -> {
+                if (what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START)
+                    firstPicture();
+                return false;
             });
             player.setOnCompletionListener(mp -> finished());
             player.setOnErrorListener((mp, what, extra) -> {
@@ -245,11 +308,77 @@ abstract class Media
         @Override
         void stop()
         {
-            if (player == null)
-                return;
-            player.release();
+            if (player != null)
+                player.release();
             player   = null;
             prepared = false;
+            finishFreeze();
+        }
+
+        /**
+         * The last frame lies in the surface until the player is released: PixelCopy takes it (asynchronous) for an
+         * ImageView over the surface. Only when that is on the screen the player and the surface go, so there is no
+         * black in between.
+         */
+        @Override
+        void freeze(Runnable done)
+        {
+            freezing = done;
+            DisplayMetrics screen = context.getResources().getDisplayMetrics();
+            float  scale  = Math.min(1f, Math.min(screen.widthPixels / (float) Math.max(1, surface.getWidth()),
+                                                  screen.heightPixels / (float) Math.max(1, surface.getHeight())));
+            Bitmap bitmap = surface.getHolder().getSurface().isValid()
+                                ? bitmap(Math.round(surface.getWidth() * scale), Math.round(surface.getHeight() * scale))
+                                : null;
+            if (bitmap == null)
+            {
+                withoutStill();
+                return;
+            }
+            Runnable timeout = this::withoutStill;
+            ui.postDelayed(timeout, COPY_TIMEOUT_MS);
+            try
+            {
+                PixelCopy.request(surface, bitmap, result -> {
+                    ui.removeCallbacks(timeout);
+                    if (freezing == null) // stopped meanwhile, or too late
+                        return;
+                    if (result != PixelCopy.SUCCESS)
+                    {
+                        withoutStill();
+                        return;
+                    }
+                    frame.addView(still(context, bitmap));
+                    ui.postDelayed(() -> {
+                        if (freezing == null)
+                            return;
+                        frame.removeView(surface);
+                        stop();
+                    }, STILL_DRAWN_MS);
+                }, ui);
+            }
+            catch (IllegalArgumentException error) // the surface is gone
+            {
+                ui.removeCallbacks(timeout);
+                withoutStill();
+            }
+        }
+
+        private void withoutStill()
+        {
+            if (freezing == null)
+                return;
+            android.util.Log.w("garlic-player", "no still image of " + label);
+            picture = false;
+            stop();
+        }
+
+        private void finishFreeze()
+        {
+            Runnable done = freezing;
+            freezing      = null;
+            if (done != null)
+                done.run();
         }
 
         @Override
@@ -303,15 +432,19 @@ abstract class Media
      */
     static final class Web extends Media
     {
-        private final WebView web;
-        private final String  source;
+        private final FrameLayout holder; // the page, later its still image
+        private final WebView     web;
+        private final String      source;
+        private boolean           closed;
 
         @SuppressLint("SetJavaScriptEnabled")
         Web(Context context, long id, String label, boolean primary, Reports reports, String source)
         {
             super(id, "web", label, primary, reports);
             this.source = source;
+            holder      = new FrameLayout(context);
             web         = new WebView(context);
+            holder.addView(web);
             web.setBackgroundColor(Color.WHITE); // opaque white like Chromium in a window (garlic-lib, Qt players)
             WebSettings settings = web.getSettings();
             settings.setJavaScriptEnabled(true);
@@ -333,14 +466,21 @@ abstract class Media
                 }
 
                 @Override
+                public void onPageCommitVisible(WebView view, String url)
+                {
+                    firstPicture(); // the next draw shows the page
+                }
+
+                @Override
                 public void onPageFinished(WebView view, String url)
                 {
+                    firstPicture();
                     view.evaluateJavascript("document.body && (document.body.style.overflow = 'hidden');", null);
                 }
             });
         }
 
-        @Override View view() { return web; }
+        @Override View view() { return holder; }
 
         @Override
         void start()
@@ -351,9 +491,30 @@ abstract class Media
         @Override
         void stop()
         {
+            if (closed)
+                return;
+            closed = true;
+            holder.removeView(web); // destroy() wants it out of the window
             web.stopLoading();
             web.loadUrl("about:blank");
             web.destroy();
+        }
+
+        @Override
+        void freeze(Runnable done)
+        {
+            Bitmap bitmap = bitmap(web.getWidth(), web.getHeight());
+            if (bitmap != null)
+            {
+                Canvas canvas = new Canvas(bitmap);
+                canvas.translate(-web.getScrollX(), -web.getScrollY());
+                web.draw(canvas);
+                holder.addView(still(holder.getContext(), bitmap));
+            }
+            else
+                picture = false;
+            stop();
+            done.run();
         }
 
         @Override
@@ -388,6 +549,7 @@ abstract class Media
             super(id, "brush", label, primary, reports);
             view = new View(context);
             view.setBackgroundColor(color != null ? color : Color.TRANSPARENT);
+            picture = true;
         }
 
         @Override View view() { return view; }

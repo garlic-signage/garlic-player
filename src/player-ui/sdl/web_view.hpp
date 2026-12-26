@@ -41,6 +41,12 @@ namespace player
             virtual void load(const std::string &url) = 0;
             virtual void stop()                       = 0;
 
+            /// The page has loaded and is painted
+            [[nodiscard]] virtual bool hasPicture() const = 0;
+
+            /// Closes the page; draw() goes on with its last picture
+            virtual void freeze() = 0;
+
             /// Draws the page into area (pixels of the renderer), sized to it
             virtual void draw(SDL_Renderer &renderer, const SDL_FRect &area) = 0;
 

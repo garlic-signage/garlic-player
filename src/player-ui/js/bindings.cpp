@@ -244,6 +244,7 @@ namespace player
                 return std::visit(
                     Overloaded{
                         [this](const smil::StartMedia &e) { return startMedia(e); },
+                        [](const smil::FreezeMedia &e) { return command("freeze", e.id); },
                         [](const smil::StopMedia &e) { return command("stop", e.id); },
                         [](const smil::RepeatMedia &e) { return command("repeat", e.id); },
                         [](const smil::PauseMedia &e) { return command("pause", e.id); },

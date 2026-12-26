@@ -252,11 +252,17 @@ namespace player
 
     MpvMedia::~MpvMedia()
     {
+        releaseFrame();
+        closeMpv();
+    }
+
+    /// The player with its decoder
+    void MpvMedia::closeMpv()
+    {
         if (mpv != nullptr)
             mpv_set_wakeup_callback(mpv, nullptr, nullptr);
         if (render != nullptr)
             mpv_render_context_set_update_callback(render, nullptr, nullptr);
-        releaseFrame();
         if (render != nullptr)
         {
             InMpvContext in_mpv(*context.renderer);
@@ -264,6 +270,16 @@ namespace player
         }
         if (mpv != nullptr)
             mpv_terminate_destroy(mpv);
+        render = nullptr;
+        mpv    = nullptr;
+    }
+
+    /// The texture keeps the last frame. The decoder is free when this returns, before the next video starts.
+    void MpvMedia::freeze()
+    {
+        playing = false;
+        releaseFramebuffer();
+        closeMpv();
     }
 
     /// In a thread of libmpv: no mpv call here, only wake the main loop (SDL_PushEvent is thread-safe).
@@ -432,6 +448,8 @@ namespace player
                 std::int64_t height = 0;
                 mpv_get_property(mpv, "dwidth", MPV_FORMAT_INT64, &width);
                 mpv_get_property(mpv, "dheight", MPV_FORMAT_INT64, &height);
+                if (keepsPicture() && (width <= 0 || height <= 0)) // the video has ended, its last frame is needed
+                    continue;
                 video_width  = static_cast<int>(width);
                 video_height = static_cast<int>(height);
                 new_frame    = true;
@@ -508,7 +526,7 @@ namespace player
         return true;
     }
 
-    void MpvMedia::releaseFrame()
+    void MpvMedia::releaseFramebuffer()
     {
         if (framebuffer != 0)
         {
@@ -517,6 +535,11 @@ namespace player
             gl().deleteFramebuffers(1, &name);
             framebuffer = 0;
         }
+    }
+
+    void MpvMedia::releaseFrame()
+    {
+        releaseFramebuffer();
         if (texture != nullptr)
             SDL_DestroyTexture(texture);
         texture      = nullptr;
@@ -526,10 +549,15 @@ namespace player
 
     void MpvMedia::draw(SDL_Renderer &target, const SDL_FRect &area)
     {
-        if (render == nullptr || video_width <= 0 || video_height <= 0) // no picture yet
+        if ((render == nullptr && !frozen) || video_width <= 0 || video_height <= 0) // no picture yet
             return;
         SDL_FRect where = place(area, static_cast<float>(video_width), static_cast<float>(video_height), fit(),
                                 mediaAlign());
+        if (texture != nullptr && !playing && (frozen || keepsPicture())) // the last frame, also in another size of the region
+        {
+            SDL_RenderTexture(&target, texture, nullptr, &where);
+            return;
+        }
         if (!prepareFrame(std::max(1, static_cast<int>(std::lround(where.w))),
                           std::max(1, static_cast<int>(std::lround(where.h)))))
             return;
@@ -561,7 +589,8 @@ namespace player
                 gl().waitSync(fence, 0, timeout_ignored); // in the context of SDL, the GPU waits, not the CPU
                 gl().deleteSync(fence);
             }
-            new_frame = false;
+            new_frame   = false;
+            has_picture = true;
         }
         SDL_RenderTexture(&target, texture, nullptr, &where);
     }

@@ -47,6 +47,19 @@ namespace garlic::core::smil
         std::vector<std::size_t> regions;         // indexes into Head::regions, all regions with this name
     };
 
+    /**
+     * fill: the instance has ended, but its last picture stays until its StopMedia. The player keeps a still image and
+     * frees everything else (decoder, web page, file: a new version may replace it now).
+     *
+     * If something follows, the commands come in this order: FreezeMedia old, StartMedia new, StopMedia old, often in
+     * one poll(). For a change without a black flash the player removes a still image only when the newer medium in its
+     * region shows its first picture (or is stopped), not already with the StopMedia.
+     */
+    struct FreezeMedia
+    {
+        InstanceId id = 0;
+    };
+
     struct StopMedia
     {
         InstanceId id = 0;
@@ -68,7 +81,7 @@ namespace garlic::core::smil
         InstanceId id = 0;
     };
 
-    using Command = std::variant<StartMedia, StopMedia, RepeatMedia, PauseMedia, ResumeMedia>;
+    using Command = std::variant<StartMedia, FreezeMedia, StopMedia, RepeatMedia, PauseMedia, ResumeMedia>;
 
     /// Access to the media cache, garlic-lib: MediaManager.
     class MediaSource
@@ -271,6 +284,24 @@ namespace garlic::core::smil
                 Scheduled                           event;
             };
 
+            /// fill: an ended instance whose last picture is still shown.
+            struct Still
+            {
+                InstanceId  instance;
+                std::size_t node;   // the medium
+                std::size_t origin; // the element whose fill keeps it: the medium or a container around it
+                std::size_t holder; // the parent of origin: the picture stays at most until its end
+                Fill        fill;   // fill of origin, never Remove
+            };
+
+            /// A container that is being ended with everything in it: its fill decides about the pictures.
+            struct Cut
+            {
+                std::size_t container;
+                Fill        fill;
+                bool        repeats; // only the run is over, the next one follows at once
+            };
+
             const Document        &document;
             const common::Clock   &clock;
             MediaSource           &media_source;
@@ -286,6 +317,9 @@ namespace garlic::core::smil
             std::uint64_t          next_order    = 0;
             InstanceId             next_instance = 0;
             std::vector<Command>   pending;
+            std::vector<Still>      stills;
+            std::vector<InstanceId> released; // stills to remove: StopMedia at the end of poll(), after the starts
+            std::optional<Cut>      cut;      // only while a container ends its children
             std::mt19937           random;
             bool                   interrupting = false; // excl stop: the end of the stopped element is no normal end
             /// While poll() handles an event: the time it was planned for (catch_up_limit), else nullopt.
@@ -348,6 +382,17 @@ namespace garlic::core::smil
             void childrenDone(std::size_t container);
             void containerSimpleEnd(std::size_t container);
             void stopChildren(std::size_t container);
+            void cutChildren(std::size_t container, bool repeats);
+
+            // fill
+            std::size_t holderOf(std::size_t node) const;
+            bool        contains(std::size_t container, std::size_t node) const;
+            bool        keepPicture(std::size_t node);
+            template <typename Condition>
+            void releaseStills(Condition condition);
+            void leaveStills(std::size_t container);
+            void elementBegun(std::size_t node);
+            void regionTaken(std::size_t node);
 
             // excl
             void startPriorityClass(std::size_t priority_class);

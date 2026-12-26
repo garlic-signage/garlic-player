@@ -22,9 +22,10 @@ import android.view.View;
 import android.widget.FrameLayout;
 
 /**
- * Places its one child by fit and mediaAlign of the SMIL like place() of the sdl player, for images and videos alike
+ * Places its content by fit and mediaAlign of the SMIL like place() of the sdl player, for images and videos alike
  * (SMIL standard): fill stretches, meet keeps the aspect inside, meetBest like meet but never larger, slice covers
  * (cut by the region), without fit the original size; then placed by mediaAlign. The region cuts what lies outside.
+ * Several children (a video and the still image over it) get the same place.
  */
 final class FitFrame extends FrameLayout
 {
@@ -54,7 +55,6 @@ final class FitFrame extends FrameLayout
     {
         if (getChildCount() == 0)
             return;
-        View  child  = getChildAt(0);
         float area_w = right - left;
         float area_h = bottom - top;
         float w      = content_width;
@@ -104,7 +104,11 @@ final class FitFrame extends FrameLayout
         int y = Math.round((area_h - h) * fy);
         int cw = Math.round(w);
         int ch = Math.round(h);
-        child.measure(MeasureSpec.makeMeasureSpec(cw, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(ch, MeasureSpec.EXACTLY));
-        child.layout(x, y, x + cw, y + ch);
+        for (int i = 0; i < getChildCount(); ++i)
+        {
+            View child = getChildAt(i);
+            child.measure(MeasureSpec.makeMeasureSpec(cw, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(ch, MeasureSpec.EXACTLY));
+            child.layout(x, y, x + cw, y + ch);
+        }
     }
 }

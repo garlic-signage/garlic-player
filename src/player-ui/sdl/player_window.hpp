@@ -166,7 +166,10 @@ namespace player
             void newLayout(const garlic::core::NewLayout &next);
             void backgroundImage(const garlic::core::BackgroundImage &image);
             void start(const garlic::core::smil::StartMedia &command);
+            void freeze(garlic::core::smil::InstanceId id);
             void stop(garlic::core::smil::InstanceId id);
+            void remove(garlic::core::smil::InstanceId id);
+            void removeStills();
             void forEach(garlic::core::smil::InstanceId id, void (Media::*action)());
             void raise(garlic::core::smil::InstanceId id);
             void blankScreen(garlic::core::smil::InstanceId id);

@@ -23,6 +23,7 @@ body.hide-cursor {
     position: absolute;
     overflow: hidden;
     background-position: left top;
+    isolation: isolate; /* the z-index of a still image counts only in its region (stage.js) */
 }
 
 .media {

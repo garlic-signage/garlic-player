@@ -542,11 +542,7 @@ namespace player
                                         const CefAcceleratedPaintInfo &info) override;
 
                 /// garlic-lib, the legacy player: no scroll bars once the page is there
-                void OnLoadEnd(CefRefPtr<CefBrowser> /*browser*/, CefRefPtr<CefFrame> frame, int /*status*/) override
-                {
-                    if (frame->IsMain())
-                        frame->ExecuteJavaScript("document.body.style.overflow = 'hidden';", frame->GetURL(), 0);
-                }
+                void OnLoadEnd(CefRefPtr<CefBrowser> browser, CefRefPtr<CefFrame> frame, int status) override;
 
                 void OnAfterCreated(CefRefPtr<CefBrowser> browser) override;
                 void OnBeforeClose(CefRefPtr<CefBrowser> /*browser*/) override { --open_browsers; }
@@ -627,6 +623,18 @@ namespace player
                         browser->StopLoad();
                 }
 
+                [[nodiscard]] bool hasPicture() const override { return has_picture; }
+
+                /// The texture keeps the last picture, the browser goes
+                void freeze() override
+                {
+                    updateTexture();
+                    pixels.clear();
+                    pixels.shrink_to_fit();
+                    restart_without_shared = false;
+                    closeBrowser();
+                }
+
                 void draw(SDL_Renderer &renderer, const SDL_FRect &area) override
                 {
                     // no frame on the GPU path, e.g. X11 without DRI3 (no GBM): the page through OnPaint
@@ -654,14 +662,7 @@ namespace player
                         if (browser)
                             browser->GetHost()->WasResized();
                     }
-                    if (fresh && !pixels.empty())
-                    {
-                        // CEF paints BGRA, which is ARGB8888 on a little endian machine
-                        if (prepareTexture(SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, frame_width,
-                                           frame_height))
-                            SDL_UpdateTexture(texture, nullptr, pixels.data(), frame_width * 4);
-                        fresh = false;
-                    }
+                    updateTexture();
                     if (texture == nullptr)
                         return;
                     // the page in its own size from the top left corner; until a resize arrives it may differ
@@ -749,7 +750,8 @@ namespace player
                     frame_height = h;
                     pixels.resize(static_cast<std::size_t>(w) * static_cast<std::size_t>(h) * 4);
                     std::memcpy(pixels.data(), buffer, pixels.size());
-                    fresh = true;
+                    fresh       = true;
+                    has_picture = load_ended;
                     if (context.redraw)
                         context.redraw();
                 }
@@ -786,9 +788,18 @@ namespace player
                         return;
                     }
                     got_shared_frame = true;
+                    has_picture      = load_ended;
                     if (context.redraw)
                         context.redraw();
 #endif
+                }
+
+                /// The page is there: what is painted from now on is its picture, before it was the empty white one
+                void loaded()
+                {
+                    load_ended = true;
+                    if (browser)
+                        browser->GetHost()->Invalidate(PET_VIEW);
                 }
 
                 void created(CefRefPtr<CefBrowser> created_browser)
@@ -803,6 +814,17 @@ namespace player
                 }
 
             private:
+                /// The last picture of OnPaint into the texture
+                void updateTexture()
+                {
+                    if (!fresh || pixels.empty())
+                        return;
+                    // CEF paints BGRA, which is ARGB8888 on a little endian machine
+                    if (prepareTexture(SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, frame_width, frame_height))
+                        SDL_UpdateTexture(texture, nullptr, pixels.data(), frame_width * 4);
+                    fresh = false;
+                }
+
                 /// The texture in the size and kind of the frame (streaming for OnPaint, target for the GPU copy)
                 bool prepareTexture(SDL_PixelFormat format, SDL_TextureAccess access, int w, int h)
                 {
@@ -838,6 +860,8 @@ namespace player
                 std::chrono::steady_clock::time_point created_at;
                 bool                  creating    = false;
                 bool                  url_changed = false;
+                bool                  load_ended  = false;
+                bool                  has_picture = false; // painted after the page has loaded
                 std::string           pending_url;
                 int                   width  = 1;
                 int                   height = 1;
@@ -872,6 +896,16 @@ namespace player
         {
             if (page != nullptr && type == PET_VIEW)
                 page->acceleratedPaint(info);
+        }
+
+        /// garlic-lib, the legacy player: no scroll bars once the page is there
+        void Client::OnLoadEnd(CefRefPtr<CefBrowser> /*browser*/, CefRefPtr<CefFrame> frame, int /*status*/)
+        {
+            if (!frame->IsMain())
+                return;
+            frame->ExecuteJavaScript("document.body.style.overflow = 'hidden';", frame->GetURL(), 0);
+            if (page != nullptr)
+                page->loaded();
         }
 
         void Client::OnAfterCreated(CefRefPtr<CefBrowser> browser)

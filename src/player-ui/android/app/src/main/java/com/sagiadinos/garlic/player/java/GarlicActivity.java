@@ -62,6 +62,7 @@ import org.json.JSONObject;
 
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -82,6 +83,8 @@ public class GarlicActivity extends Activity implements Media.Reports
     private static final int    STORAGE_REQUEST = 1;
 
     private final Handler ui = new Handler(Looper.getMainLooper());
+    private final ArrayDeque<JSONObject> events = new ArrayDeque<>(); // of the core, not handled yet
+    private int           freezing;     // videos that become a still image, their decoder is not free yet
     private volatile Integer operating_hours;     // of the screen, from the launcher (Philips over SICP)
     private volatile Integer temperature_fallback; // a CPU temperature of the launcher, see refreshDisplayValues()
     private volatile Boolean throttling_fallback;  // throttling of the launcher, the same
@@ -339,15 +342,55 @@ public class GarlicActivity extends Activity implements Media.Reports
             return;
         try
         {
-            JSONArray events = new JSONArray(core.takeEvents());
-            for (int i = 0; i < events.length(); ++i)
-                handle(events.getJSONObject(i));
+            JSONArray taken = new JSONArray(core.takeEvents());
+            for (int i = 0; i < taken.length(); ++i)
+                events.add(taken.getJSONObject(i));
         }
         catch (JSONException error)
         {
             Log.e(TAG, "events of the core: " + error.getMessage());
         }
+        handleEvents();
+    }
+
+    /**
+     * All events in their order. While a video becomes a still image (fill) the others wait, a few frames: the next
+     * video must not start before the decoder is free, many devices have only one. Further freezes run beside it.
+     */
+    private void handleEvents()
+    {
+        while (core != null && !events.isEmpty())
+        {
+            if (freezing > 0 && !events.peek().optString("type").equals("freeze"))
+                return; // goes on in frozen()
+            try
+            {
+                handle(events.remove());
+            }
+            catch (JSONException error)
+            {
+                Log.e(TAG, "event of the core: " + error.getMessage());
+            }
+        }
+        if (core == null || freezing > 0)
+            return;
+        stage.settle();
         updateLoading();
+    }
+
+    private void frozen()
+    {
+        --freezing;
+        ui.post(this::handleEvents); // not inside the loop above
+    }
+
+    @Override
+    public void pictureShown()
+    {
+        ui.post(() -> {
+            if (core != null && freezing == 0)
+                stage.settle();
+        });
     }
 
     private void handle(JSONObject event) throws JSONException
@@ -361,6 +404,14 @@ public class GarlicActivity extends Activity implements Media.Reports
                 break;
             case "background": stage.backgroundImage(event.optString("src"), event.optString("path")); break;
             case "start": start(event); break;
+            case "freeze":
+                for (Stage.Region region : stage.regions())
+                    if (region.find(id) != null)
+                    {
+                        ++freezing;
+                        region.freeze(id, this::frozen);
+                    }
+                break;
             case "stop":
                 blank_screen.end(id);
                 updateBlack();

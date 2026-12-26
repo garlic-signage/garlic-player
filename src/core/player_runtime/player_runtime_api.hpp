@@ -135,9 +135,9 @@ namespace garlic::core
     };
 
     /// Everything the frontend gets from poll(), in this order: e.g. StopMedia of the old index, NewLayout, StartMedia.
-    using CoreEvent = std::variant<smil::StartMedia, smil::StopMedia, smil::RepeatMedia, smil::PauseMedia, smil::ResumeMedia,
-                                   NewLayout, BackgroundImage, tasks::ClearCaches, Screenshot, ScreenPower, DeviceSettings,
-                                   Downloads>;
+    using CoreEvent = std::variant<smil::StartMedia, smil::FreezeMedia, smil::StopMedia, smil::RepeatMedia, smil::PauseMedia,
+                                   smil::ResumeMedia, NewLayout, BackgroundImage, tasks::ClearCaches, Screenshot,
+                                   ScreenPower, DeviceSettings, Downloads>;
 
     struct PlayerRuntimeConfig
     {

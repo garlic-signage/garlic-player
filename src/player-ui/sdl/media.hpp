@@ -75,6 +75,18 @@ namespace player
             virtual void resume() {}
             virtual void repeat() {} // RepeatMedia: video and audio again from the beginning, an image just stays
 
+            /// The first picture is there; until then a still image of the medium before stays over it
+            [[nodiscard]] virtual bool hasPicture() const { return true; }
+
+            /// FreezeMedia (fill): draw() goes on with the last picture, everything else is freed (decoder, web page).
+            /// Only with hasPicture().
+            virtual void freeze() {}
+
+            /// Kept by the window: ended, only the last picture is shown
+            bool frozen = false;
+            /// Kept by the window: frozen and stopped, goes when the medium after it has its first picture
+            bool leaving = false;
+
             /// Once per loop turn, e.g. to take the events of a player library
             virtual void update() {}
 

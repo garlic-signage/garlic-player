@@ -121,6 +121,7 @@ class GarlicPlayer {
             return;
         for (const event of this.#player.poll())
             this.#handle(event);
+        this.#stage?.settle(); // after all of them: a still image waits for a medium that starts in the same poll
         const next = this.#player.msUntilNext();
         if (next >= 0)
             this.#schedule(next);

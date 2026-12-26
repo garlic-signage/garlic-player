@@ -183,6 +183,15 @@ namespace garlic::core::smil
         Never
     };
 
+    /// What stays on the screen when the element has ended; auto and fillDefault are already resolved by the parser.
+    enum class Fill
+    {
+        Remove,    // nothing
+        Freeze,    // the last picture, in a seq or excl until the next element begins, else to the end of the parent
+        Hold,      // the last picture to the end of the parent, also in a seq
+        Transition // the last picture until the next medium starts in its region
+    };
+
     struct Timing
     {
         std::vector<TimeCondition> begin; // set by the parser: 0s if missing, indefinite in excl
@@ -191,6 +200,7 @@ namespace garlic::core::smil
         int                        repeat_count      = 1;
         bool                       repeat_indefinite = false;
         Restart                    restart           = Restart::Always;
+        Fill                       fill              = Fill::Remove;
     };
 
     // ------------------------------------------------------------------ media

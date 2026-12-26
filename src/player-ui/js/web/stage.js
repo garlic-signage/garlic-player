@@ -1,6 +1,9 @@
 // What the player shows: the regions of the current layout and the media in them. The timing is the business of the
 // core; a medium only shows itself and reports what only the page knows (the end of a video, a file that cannot be
 // played, a click) through the callbacks {finished, failed, activated}.
+//
+// fill: a frozen medium stays as still image (freeze). It lies over the next medium until that one shows its first
+// picture, so there is no black flash between them; only then the still image goes, even if its stop came before.
 
 import { Storage } from './storage.js';
 
@@ -20,6 +23,9 @@ class Media {
     primary;  // only the first region of an instance reports end and errors
     paused = false;
     element = null;
+    shown = false;   // has its first picture
+    frozen = false;  // ended, only its last picture is still shown
+    leaving = false; // frozen and stopped: goes when the medium after it has its first picture
 
     #url = null;
     #done = false; // one end per run, none after the stop
@@ -39,6 +45,8 @@ class Media {
             this.#url = storage.blobUrl(event.source);
         if (this.#url !== null || this.kind === 'brush')
             this.element = this.#createElement(event, region);
+        if (this.kind === 'brush' || this.kind === 'audio')
+            this.shown = true;
     }
 
     /// false if the file is missing; then the core got mediaFailed
@@ -63,13 +71,53 @@ class Media {
     }
 
     stop() {
-        if (this.#playable) {
-            this.element.pause();
-            this.element.removeAttribute('src');
-            this.element.load();
-        }
+        if (this.#playable && !this.frozen)
+            Media.#unload(this.element);
         this.element.remove();
         Storage.release(this.#url);
+    }
+
+    /// Keeps the last picture; false if there is none. The frame of a video goes into a canvas and its decoder is
+    /// freed at once, before the next video starts. A web page stays as it is: a browser gives no picture of it.
+    freeze() {
+        if (!this.shown)
+            return false;
+        if (this.kind === 'video') {
+            const video = this.element;
+            const canvas = document.createElement('canvas');
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            const context = canvas.getContext('2d');
+            if (context === null || canvas.width === 0 || canvas.height === 0)
+                return false;
+            context.drawImage(video, 0, 0);
+            canvas.className = video.className;
+            canvas.hidden = video.hidden;
+            canvas.style.objectFit = video.style.objectFit;
+            canvas.style.objectPosition = video.style.objectPosition;
+            video.replaceWith(canvas);
+            this.element = canvas;
+            Media.#unload(video);
+        }
+        this.element.style.pointerEvents = 'none';
+        this.frozen = true;
+        return true;
+    }
+
+    /// frees the decoder
+    static #unload(element) {
+        element.onended = null;
+        element.onerror = null;
+        element.pause();
+        element.removeAttribute('src');
+        element.load();
+    }
+
+    #firstPicture() {
+        if (this.shown)
+            return;
+        this.shown = true;
+        this.#reports.shown();
     }
 
     /// RepeatMedia: again from the beginning; an image just stays
@@ -140,6 +188,10 @@ class Media {
             element.style.objectPosition = `${Media.#horizontal(region.align)} ${Media.#vertical(region.align)}`;
             element.onerror = () => this.#failed(MEDIA_ERROR.open, 'cannot load image');
             element.src = this.#url;
+            element.decode().catch(() => {}).then(() => { // errors: onerror
+                if (element.naturalWidth > 0)
+                    this.#firstPicture();
+            });
         } else if (this.#playable) {
             element = document.createElement(this.kind);
             element.volume = region.volume;
@@ -151,6 +203,13 @@ class Media {
             // played already (currentTime runs): it broke off while playing
             element.onerror = () => this.#failed(element.currentTime > 0 ? MEDIA_ERROR.playback : MEDIA_ERROR.open,
                 element.error?.message || 'invalid media');
+            if (this.kind === 'video') {
+                element.requestVideoFrameCallback?.(() => this.#firstPicture());
+                element.addEventListener('timeupdate', () => { // browsers without it, or that do not call it
+                    if (element.currentTime > 0)
+                        this.#firstPicture();
+                });
+            }
             element.src = this.#url;
         } else if (this.kind === 'web') {
             element = document.createElement('iframe');
@@ -158,6 +217,7 @@ class Media {
                 try { // like garlic-lib: no scroll bars; only possible for pages of this origin (from the cache)
                     element.contentDocument.body.style.overflow = 'hidden';
                 } catch (error) { /* another origin */ }
+                this.#firstPicture();
             };
             element.src = this.#url;
         } else { // brush
@@ -212,6 +272,36 @@ class Region {
         return true;
     }
 
+    /// fill: the medium has ended, its last picture stays
+    freeze(id) {
+        const media = this.find(id);
+        if (media && !media.freeze())
+            this.remove(id);
+    }
+
+    /// The stop of the core: a still image waits for settle()
+    stop(id) {
+        const media = this.find(id);
+        if (media?.frozen)
+            media.leaving = true;
+        else if (media)
+            this.remove(id);
+    }
+
+    /// Removes the still images that are not needed any more: nothing came after them, or it has its first picture.
+    settle() {
+        const top = this.#top;
+        for (const media of this.media.filter((each) => each.leaving))
+            if (media === top || top.shown)
+                this.remove(media.id);
+        this.#updateOnTop();
+    }
+
+    clear() {
+        while (this.media.length > 0)
+            this.remove(this.media[0].id);
+    }
+
     find(id) {
         return this.media.find((media) => media.id === id);
     }
@@ -229,11 +319,22 @@ class Region {
         this.#updateOnTop(); // a paused web page is hidden
     }
 
-    /// Only the topmost medium with a picture is visible; audio has none and covers nothing.
+    get #top() {
+        return this.media.findLast((media) => media.hasPicture);
+    }
+
+    /// Only the topmost medium with a picture is visible; audio has none and covers nothing. Until it has its first
+    /// picture the last still image lies over it.
     #updateOnTop() {
-        const top = this.media.findLast((media) => media.hasPicture);
-        for (const media of this.media)
-            media.element.hidden = !media.hasPicture || media !== top || (media.kind === 'web' && media.paused);
+        const top = this.#top;
+        const still = top && !top.shown ? this.media.findLast((media) => media.frozen) : undefined;
+        for (const media of this.media) {
+            media.element.hidden = !media.hasPicture || (media !== top && media !== still) ||
+                (media.kind === 'web' && media.paused);
+            media.element.style.zIndex = media === still ? '1' : '';
+            // a page that is still loading would show beside a still image that does not fill the region
+            media.element.style.visibility = still && media === top && media.kind === 'web' ? 'hidden' : '';
+        }
     }
 }
 
@@ -254,7 +355,7 @@ export class Stage {
     constructor(element, storage, reports) {
         this.#element = element;
         this.#storage = storage;
-        this.#reports = reports;
+        this.#reports = { ...reports, shown: () => this.settle() };
         // "Loading 2 / 7" and a bar while downloads run and no region shows a medium; beside the stage, which a new
         // layout empties
         this.#loading = document.createElement('div');
@@ -274,6 +375,7 @@ export class Stage {
         case 'layout': this.#newLayout(event); break;
         case 'background': this.#backgroundImage(event); break;
         case 'start': this.#start(event); break;
+        case 'freeze': this.#regions.forEach((region) => region.freeze(event.id)); break;
         case 'stop': this.#stop(event.id); break;
         case 'repeat': this.#forEach(event.id, (media) => media.replay()); break;
         case 'pause': this.#forEach(event.id, (media, region) => region.setPaused(media, true)); break;
@@ -288,6 +390,11 @@ export class Stage {
             break;
         }
         this.#updateLoading();
+    }
+
+    /// After the events of one poll, and when a medium has its first picture
+    settle() {
+        this.#regions.forEach((region) => region.settle());
     }
 
     /// Like the sdl player: while downloads run and no medium was shown since the layout; gone with the first medium,
@@ -307,7 +414,8 @@ export class Stage {
 
     /// "region: medium" for every medium shown, for the debug dialog
     playing() {
-        return this.#regions.flatMap((region) => region.media.map((media) => `${region.name}: ${media.label}`));
+        return this.#regions.flatMap((region) => region.media.filter((media) => !media.frozen)
+            .map((media) => `${region.name}: ${media.label}`));
     }
 
     /// shows a text instead of the media, e.g. when the player ended
@@ -319,8 +427,10 @@ export class Stage {
         this.#regions = [];
     }
 
-    /// A new index: the old media are stopped already (StopMedia come first), so only the regions go.
+    /// A new index: the old media are stopped already (StopMedia come first), so only the regions go, and
+    /// still images that waited for a next medium.
     #newLayout(layout) {
+        this.#regions.forEach((region) => region.clear());
         this.#mediaShown = false; // a new playlist may wait for its files again
         this.#backgroundUrls.forEach(Storage.release);
         this.#backgroundUrls = [];
@@ -385,7 +495,7 @@ export class Stage {
         if (this.#blanks.delete(id))
             this.#black.hidden = this.#blanks.size === 0;
         for (const region of this.#regions)
-            region.remove(id);
+            region.stop(id);
     }
 
     #forEach(id, action) {
