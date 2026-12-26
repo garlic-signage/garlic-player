@@ -49,6 +49,37 @@ The frontends are in [src/player-ui](src/player-ui) and are operated the same wa
 The beta runs on Linux, Windows, macOS and Android; iOS follows later. The code of version 1.x
 (Qt 5, garlic-lib and the old frontends) is kept in [legacy](legacy) for reference; it is not built anymore.
 
+## Transitions without black flashes
+
+The garlic-player blends more than images: **videos, web pages and widgets** change with the same transitions, in any
+combination. This works in the desktop player and in the browser.
+
+ - **No black flashes.** With a transition or `fill="freeze"` the last picture stays on the screen until the next
+   content is really there. This rules out the black gap between two media, also from video to video.
+ - **Easy on the hardware.** One video decoder is enough: the ended medium goes on as a still image.
+ - **49 effects.** 3 fades and 23 wipes, each wipe also in reverse and with a soft edge if you like.
+ - **Open standard.** `transIn` and `transOut` as in SMIL 3.0 of the W3C, with all four transition types it requires.
+
+| Type | Subtypes |
+|----------------|------------------------------------------------------------------------------|
+| `fade` | `crossfade`, `fadeToColor`, `fadeFromColor`, e.g. through the color of your brand |
+| `barWipe` | `leftToRight`, `topToBottom` |
+| `barnDoorWipe` | `vertical`, `horizontal`, `diagonalBottomLeft`, `diagonalTopLeft` |
+| `diagonalWipe` | `topLeft`, `topRight` |
+| `irisWipe` | `rectangle`, `diamond` |
+| `ellipseWipe` | `circle`, `horizontal`, `vertical` |
+| `clockWipe` | `clockwiseTwelve`, `clockwiseThree`, `clockwiseSix`, `clockwiseNine` |
+| `snakeWipe` | `topLeftHorizontal`, `topLeftVertical`, `topLeftDiagonal`, `topRightDiagonal`, `bottomRightDiagonal`, `bottomLeftDiagonal` |
+
+```xml
+<transition xml:id="circle" type="ellipseWipe" subtype="circle" dur="600ms" borderWidth="200" borderColor="blend"/>
+...
+<video src="video.mp4" region="screen" transIn="circle"/>
+```
+
+Details in [core/docs/smil.md](src/core/docs/smil.md), all types and subtypes in one playlist:
+[transitions.smil](src/core/tests/data/smil/body/transitions.smil).
+
 ## Build (2.0)
 
 Needs CMake 3.31+, a C++23 compiler (GCC 14, Clang 18, MSVC 2022 or Apple Clang), libcurl, libmicrohttpd, SQLite,
