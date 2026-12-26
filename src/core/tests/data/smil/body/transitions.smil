@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<smil>
+	<head>
+		<meta name="title" content="Testing all transitions" />
+		<layout>
+			<root-layout id="display:0" width="1920" height="1080" />
+			<region regionName="screen" top="0" left="0" width="1920" height="1080" z-index="1" backgroundColor="#0000aa" />
+		</layout>
+		<transition xml:id="crossfade" type="fade" subtype="crossfade" dur="1s" />
+		<transition xml:id="to_black" type="fade" subtype="fadeToColor" dur="1s" />
+		<transition xml:id="from_black" type="fade" subtype="fadeFromColor" dur="1s" />
+		<transition xml:id="to_red" type="fade" subtype="fadeToColor" fadeColor="#ff0000" dur="1s" />
+		<transition xml:id="from_red" type="fade" subtype="fadeFromColor" fadeColor="#ff0000" dur="1s" />
+		<transition xml:id="wipe_right" type="barWipe" subtype="leftToRight" dur="1s" />
+		<transition xml:id="wipe_left" type="barWipe" subtype="leftToRight" direction="reverse" dur="1s" />
+		<transition xml:id="wipe_down" type="barWipe" subtype="topToBottom" dur="1s" />
+		<transition xml:id="wipe_up" type="barWipe" subtype="topToBottom" direction="reverse" dur="1s" />
+	</head>
+	<body>
+		<seq repeatCount="indefinite" fillDefault="transition">
+			<!-- 2 s blue background, then crossfade: background, image, video, web page, image -->
+			<img xml:id="fade_img" src="../../images/0001.jpg" begin="2s" dur="4s" region="screen" fit="fill" transIn="crossfade" />
+			<video xml:id="fade_video" src="../../videos/0001.mp4" dur="4s" region="screen" fit="fill" transIn="crossfade" />
+			<text xml:id="fade_web" src="https://example.com" dur="5s" region="screen" transIn="crossfade" />
+
+			<!-- through black: image, video in its own length, web page; then through red -->
+			<img xml:id="color_img" src="../../images/0002.jpg" dur="4s" region="screen" fit="fill" transIn="crossfade" transOut="to_black" />
+			<video xml:id="color_video" src="../../videos/0004.webm" region="screen" fit="fill" transIn="from_black" transOut="to_black" />
+			<text xml:id="color_web" src="https://example.com" dur="5s" region="screen" transIn="from_black" transOut="to_red" />
+			<img xml:id="color_img2" src="../../images/0003.jpg" dur="4s" region="screen" fit="fill" transIn="from_red" />
+
+			<!-- wipe: right over a video, left over a web page, down over an image, up over a video, right over a video -->
+			<video xml:id="wipe_video" src="../../videos/0001.mp4" dur="4s" region="screen" fit="fill" transIn="wipe_right" />
+			<text xml:id="wipe_web" src="https://example.com" dur="5s" region="screen" transIn="wipe_left" />
+			<img xml:id="wipe_img" src="../../images/0004.jpg" dur="4s" region="screen" fit="fill" transIn="wipe_down" />
+			<video xml:id="wipe_video2" src="../../videos/0004.webm" dur="4s" region="screen" fit="fill" transIn="wipe_up" />
+			<video xml:id="wipe_video3" src="../../videos/0001.mp4" dur="4s" region="screen" fit="fill" transIn="wipe_right" transOut="wipe_left" />
+
+			<!-- only transOut: left over this image, then down to the blue background -->
+			<img xml:id="out_img" src="../../images/0005.jpg" dur="4s" region="screen" fit="fill" fill="remove" transOut="wipe_down" />
+		</seq>
+	</body>
+</smil>
