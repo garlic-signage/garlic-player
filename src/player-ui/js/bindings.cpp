@@ -149,6 +149,11 @@ namespace player
             std::string indexUri() const { return runtime->configuration().indexUri(); }
 
             void mediaFinished(int instance) { runtime->mediaFinished(static_cast<smil::InstanceId>(instance)); }
+            void mediaTimeLeft(int instance, double left_ms)
+            {
+                runtime->mediaTimeLeft(static_cast<smil::InstanceId>(instance),
+                                       std::chrono::milliseconds(static_cast<std::int64_t>(left_ms)));
+            }
             /// error: smil::MediaError (0 not available, 1 open, 2 playback), MEDIA_ERROR of stage.js
             void mediaFailed(int instance, int error, const std::string &reason)
             {
@@ -244,6 +249,7 @@ namespace player
                 return std::visit(
                     Overloaded{
                         [this](const smil::StartMedia &e) { return startMedia(e); },
+                        [](const smil::FadeOutMedia &e) { return command("fadeOut", e.id); },
                         [](const smil::FreezeMedia &e) { return command("freeze", e.id); },
                         [](const smil::StopMedia &e) { return command("stop", e.id); },
                         [](const smil::RepeatMedia &e) { return command("repeat", e.id); },
@@ -382,6 +388,8 @@ namespace player
                 result.set("label", media.title.empty() ? media.src : media.title);
                 result.set("transIn", static_cast<double>(media.trans_in.count())); // milliseconds
                 result.set("transOut", static_cast<double>(media.trans_out.count()));
+                result.set("transInColor", media.trans_in_color); // empty: crossfade
+                result.set("transOutColor", media.trans_out_color);
                 result.set("regions", regions);
                 return result;
             }
@@ -397,6 +405,7 @@ EMSCRIPTEN_BINDINGS(garlic_player)
         .function("msUntilNext", &player::Player::msUntilNext)
         .function("indexUri", &player::Player::indexUri)
         .function("mediaFinished", &player::Player::mediaFinished)
+        .function("mediaTimeLeft", &player::Player::mediaTimeLeft)
         .function("mediaFailed", &player::Player::mediaFailed)
         .function("activated", &player::Player::activated)
         .function("accessKey", &player::Player::accessKey)

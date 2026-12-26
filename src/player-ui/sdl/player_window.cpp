@@ -151,7 +151,11 @@ namespace player
             pumpWebViews();
             for (auto &[id, instance] : instances)
                 for (auto &[index, media] : instance.shown)
+                {
                     media->update();
+                    if (auto left = media->takeTimeLeft(); left && media == instance.shown.front().second)
+                        runtime.post([id, left = *left](PlayerRuntimeApi &r) { r.mediaTimeLeft(id, left); });
+                }
             report();
             settleStills();
 
@@ -452,9 +456,19 @@ namespace player
     {
         std::visit(Overloaded{
                        [this](const smil::StartMedia &e) { start(e); },
+                       [this](const smil::FadeOutMedia &e)
+                       {
+                           if (auto it = instances.find(e.id); it != instances.end())
+                               for (auto &[index, media] : it->second.shown)
+                                   media->fadeToColor(Clock::now());
+                       },
                        [this](const smil::FreezeMedia &e) { freeze(e.id); },
                        [this](const smil::StopMedia &e) { stop(e.id); },
-                       [this](const smil::RepeatMedia &e) { forEach(e.id, &Media::repeat); },
+                       [this](const smil::RepeatMedia &e)
+                       {
+                           forEach(e.id, &Media::clearTint);
+                           forEach(e.id, &Media::repeat);
+                       },
                        [this](const smil::PauseMedia &e) { forEach(e.id, &Media::pause); },
                        [this](const smil::ResumeMedia &e)
                        {
@@ -605,6 +619,20 @@ namespace player
             media->leaving = true;
     }
 
+    /// The medium and the color over it (fadeToColor, fadeFromColor)
+    void PlayerWindow::drawMedia(Media &media, const SDL_FRect &area)
+    {
+        if (!media.frozen || !media.colored)
+            media.draw(*renderer, area);
+        if (media.tint <= 0 || !media.tint_color)
+            return;
+        const ui::Color &color = *media.tint_color;
+        SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
+        SDL_SetRenderDrawColor(renderer, color.red, color.green, color.blue,
+                               static_cast<Uint8>(std::lround(static_cast<float>(color.alpha) * media.tint * media.opacity)));
+        SDL_RenderFillRect(renderer, &area);
+    }
+
     Media *PlayerWindow::Region::cover() const
     {
         for (auto media = stack.rbegin(); media != stack.rend(); ++media)
@@ -619,6 +647,7 @@ namespace player
      *   the medium on top has no picture yet    lies over it
      *   the medium on top has its first picture fades out over it (transIn of that one, else its own transOut) or is
      *                                           covered at once; covered and stopped it goes
+     * With a color: transOut "fades out" into the color and goes then; a transIn from a color covers it at once.
      */
     void PlayerWindow::settleStills()
     {
@@ -633,6 +662,22 @@ namespace player
                 continue;
             for (Media *media : region.stack) // the opacity of now
             {
+                if (media->tint_fade)
+                {
+                    bool  out   = media->tint_fade->out;
+                    float share = std::chrono::duration<float>(now - media->tint_fade->begin) / media->tint_fade->duration;
+                    dirty       = true;
+                    if (share < 1)
+                        media->tint = out ? share : 1 - share;
+                    else if (out)
+                    {
+                        media->tint_fade.reset();
+                        media->tint    = 1;
+                        media->colored = true;
+                    }
+                    else
+                        media->clearTint();
+                }
                 if (!media->fade)
                     continue;
                 dirty       = true; // the next frame
@@ -654,6 +699,12 @@ namespace player
 
             Media *top   = region.stack.back();
             Media *cover = region.cover();
+            if (!top->introduced && !top->hasPicture() && cover == nullptr && top->fadesFromColor() && top->tint == 0)
+            {
+                top->tint_color = parseColor(top->transInColor()); // the color before the first picture
+                top->tint       = 1;
+                dirty           = true;
+            }
             for (Media *media : region.stack)
             {
                 if (!media->frozen || std::ranges::find(gone, media) != gone.end())
@@ -668,7 +719,9 @@ namespace player
                     }
                     if (media->leaving && !media->fadesOut())
                     {
-                        if (media->transOut().count() > 0)
+                        if (media->fadesToColor() && !media->colored)
+                            media->fadeToColor(now);
+                        else if (media->transOut().count() > 0 && !media->fadesToColor())
                             fadeOut(*media, media->transOut());
                         else
                             gone.push_back(media);
@@ -679,11 +732,14 @@ namespace player
                 if (top->hasPicture() && !media->covered && !media->fadesOut())
                 {
                     std::chrono::milliseconds duration{0};
-                    if (!top->introduced)
+                    bool introduce = !top->introduced && top->transIn().count() > 0;
+                    if (introduce && !top->fadesFromColor())
                         duration = top->transIn();
-                    if (duration.count() == 0 && media->leaving)
+                    if (!introduce && media->leaving && !media->fadesToColor())
                         duration = media->transOut();
-                    if (media == cover && duration.count() > 0)
+                    if (media == cover && !introduce && media->leaving && media->fadesToColor() && !media->colored)
+                        media->fadeToColor(now); // covered when it is done
+                    else if (media == cover && duration.count() > 0)
                         fadeOut(*media, duration);
                     else
                         media->covered = true;
@@ -695,7 +751,10 @@ namespace player
             if (top->hasPicture() && !top->introduced)
             {
                 top->introduced = true;
-                bool from_background = top->transIn().count() > 0 && cover == nullptr && !top->frozen;
+                if (top->fadesFromColor() && !top->frozen)
+                    top->fadeFromColor(now);
+                bool from_background = top->transIn().count() > 0 && cover == nullptr && !top->frozen &&
+                                       !top->fadesFromColor();
                 if (from_background)
                     top->fade = Media::Fade{false, now, top->transIn()};
                 top->opacity = from_background ? 0 : 1;
@@ -1125,11 +1184,11 @@ namespace player
             {
                 Media *top   = region.stack.back();
                 Media *cover = region.cover();
-                if (!top->introduced && top->transIn().count() > 0 && cover == nullptr)
+                if (!top->introduced && top->transIn().count() > 0 && cover == nullptr && !top->fadesFromColor())
                     top->opacity = 0; // its fade from the background begins with the first picture
-                top->draw(*renderer, area);
+                drawMedia(*top, area);
                 if (cover != nullptr)
-                    cover->draw(*renderer, area);
+                    drawMedia(*cover, area);
             }
         }
         SDL_SetRenderClipRect(renderer, nullptr);

@@ -235,6 +235,7 @@ namespace
                 return std::visit(
                     Overloaded{
                         [this](const smil::StartMedia &e) { return startMedia(e); },
+                        [](const smil::FadeOutMedia &e) { return command("fadeOut", e.id); },
                         [](const smil::FreezeMedia &e) { return command("freeze", e.id); },
                         [](const smil::StopMedia &e) { return command("stop", e.id); },
                         [](const smil::RepeatMedia &e) { return command("repeat", e.id); },
@@ -320,6 +321,8 @@ namespace
                         {"label", media.title.empty() ? media.src : media.title},
                         {"transIn", media.trans_in.count()},
                         {"transOut", media.trans_out.count()},
+                        {"transInColor", color(media.trans_in_color)},
+                        {"transOutColor", color(media.trans_out_color)},
                         {"regions", regions}};
             }
     };
@@ -390,6 +393,13 @@ extern "C"
                                                                                      jlong id)
     {
         post(handle, [id](PlayerRuntimeApi &api) { api.mediaFinished(static_cast<smil::InstanceId>(id)); });
+    }
+
+    JNIEXPORT void JNICALL Java_com_sagiadinos_garlic_player_NativeCore_mediaTimeLeft(JNIEnv *, jclass, jlong handle,
+                                                                                     jlong id, jlong left)
+    {
+        post(handle, [id, left](PlayerRuntimeApi &api)
+             { api.mediaTimeLeft(static_cast<smil::InstanceId>(id), std::chrono::milliseconds(left)); });
     }
 
     JNIEXPORT void JNICALL Java_com_sagiadinos_garlic_player_NativeCore_mediaFailed(JNIEnv *env, jclass, jlong handle,

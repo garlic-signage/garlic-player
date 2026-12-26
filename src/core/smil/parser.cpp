@@ -730,7 +730,13 @@ namespace garlic::core::smil
             private:
                 int         generated_ids = 0;
                 std::string fill_default  = "remove"; // fillDefault of the container that is being read
-                std::map<std::string, std::chrono::milliseconds, std::less<>> transitions; // <transition>: id → dur
+
+                struct Transition
+                {
+                    std::chrono::milliseconds dur{0};
+                    std::string               color; // fadeToColor, fadeFromColor; empty = crossfade
+                };
+                std::map<std::string, Transition, std::less<>> transitions; // <transition> by id
 
                 /// id, xml:id (SMIL 3.0) or "<tag>_<line>_<number>" if the SMIL has none.
                 std::string parseId(const xmlNode *node)
@@ -769,23 +775,34 @@ namespace garlic::core::smil
                 }
 
                 /**
-                 * <transition xml:id="fade" type="fade" dur="1s"/>, dur is 1 s if missing (SMIL). The players know one
-                 * transition, the crossfade: every type and subtype is played as such.
+                 * <transition xml:id="fade" type="fade" dur="1s"/>, dur is 1 s if missing (SMIL).
+                 * <transition xml:id="black" type="fade" subtype="fadeToColor" fadeColor="black"/>, the same with
+                 * fadeFromColor; black if missing. Every other type and subtype is played as crossfade.
                  */
                 void parseTransition(const xmlNode *node)
                 {
-                    auto dur                   = attribute(node, "dur");
-                    transitions[parseId(node)] = dur ? parseClockValue(*dur) : std::chrono::seconds(1);
+                    Transition transition;
+                    auto       dur = attribute(node, "dur");
+                    transition.dur = dur ? std::max(parseClockValue(*dur), std::chrono::milliseconds(0))
+                                         : std::chrono::seconds(1);
+                    auto subtype   = attribute(node, "subtype");
+                    if (attribute(node, "type") == "fade" && (subtype == "fadeToColor" || subtype == "fadeFromColor"))
+                    {
+                        transition.color = attribute(node, "fadeColor").value_or("");
+                        if (transition.color.empty())
+                            transition.color = "black";
+                    }
+                    transitions[parseId(node)] = std::move(transition);
                 }
 
-                /// transIn="fade", transOut="wipe;fade": the first transition of the list that exists; none: 0
-                std::chrono::milliseconds parseTransitionList(const xmlNode *node, const char *attribute_name) const
+                /// transIn="fade", transOut="wipe;fade": the first transition of the list that exists; none: 0 s
+                Transition parseTransitionList(const xmlNode *node, const char *attribute_name) const
                 {
                     std::string value = attribute(node, attribute_name).value_or("");
                     for (auto id : split(value, ';'))
                         if (auto found = transitions.find(trim(id)); found != transitions.end())
-                            return std::max(found->second, std::chrono::milliseconds(0));
-                    return std::chrono::milliseconds(0);
+                            return found->second;
+                    return {};
                 }
 
                 void parseMeta(const xmlNode *node, Head &head)
@@ -1089,8 +1106,12 @@ namespace garlic::core::smil
                     readAttribute(node, "region", media.region);
                     readAttribute(node, "fit", media.fit);
                     readAttribute(node, "mediaAlign", media.media_align);
-                    media.trans_in  = parseTransitionList(node, "transIn");
-                    media.trans_out = parseTransitionList(node, "transOut");
+                    Transition in         = parseTransitionList(node, "transIn");
+                    Transition out        = parseTransitionList(node, "transOut");
+                    media.trans_in        = in.dur;
+                    media.trans_in_color  = std::move(in.color);
+                    media.trans_out       = out.dur;
+                    media.trans_out_color = std::move(out.color);
 
                     if (kind == MediaKind::Brush)
                         readAttribute(node, "color", media.color);

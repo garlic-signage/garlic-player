@@ -32,6 +32,7 @@ import android.view.PixelCopy;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
 import android.view.View;
+import android.view.ViewGroup;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -55,6 +56,7 @@ abstract class Media
     {
         void finished(long id);
         void failed(long id, int error, String reason);
+        void timeLeft(long id, long left_ms); // a video that fades to a color ends in this time
         void pictureShown(); // a medium has its first picture: the still image over it may go
     }
 
@@ -77,6 +79,12 @@ abstract class Media
     boolean       introduced; // its transIn has begun (or was not needed)
     long          trans_in;   // milliseconds, 0: none
     long          trans_out;
+    Integer       trans_in_color;  // null: crossfade
+    Integer       trans_out_color;
+    View          tint;    // fadeToColor, fadeFromColor: the color over the medium; the region adds it
+    boolean       tinting; // fades into the color of its transOut
+    boolean       colored; // has done so: nothing but the color is visible
+    private View    fading_view;
     private boolean done;
 
     Media(long id, String kind, String label, boolean primary, Reports reports)
@@ -108,7 +116,51 @@ abstract class Media
      * A video cannot fade in: its SurfaceView lies behind the window and has no opacity. It cuts, unless a still image
      * lies over it and fades out.
      */
-    boolean canFadeIn() { return trans_in > 0 && hasPicture() && !kind.equals("video"); }
+    boolean canFadeIn() { return trans_in > 0 && trans_in_color == null && hasPicture() && !kind.equals("video"); }
+
+    boolean fadesFromColor() { return trans_in > 0 && trans_in_color != null && hasPicture(); }
+    boolean fadesToColor() { return trans_out > 0 && trans_out_color != null && hasPicture(); }
+
+    /** The color over the medium, opaque; it works over a video too */
+    void showTint(int color)
+    {
+        clearTint();
+        tint = new View(view().getContext());
+        tint.setBackgroundColor(color);
+    }
+
+    void clearTint()
+    {
+        if (tint != null)
+        {
+            tint.animate().withEndAction(null).cancel();
+            if (tint.getParent() instanceof ViewGroup)
+                ((ViewGroup) tint.getParent()).removeView(tint);
+        }
+        tint    = null;
+        tinting = false;
+        colored = false;
+    }
+
+    void fadeFromColor()
+    {
+        showTint(trans_in_color);
+        tint.animate().alpha(0).setDuration(trans_in).withEndAction(this::clearTint);
+    }
+
+    void fadeToColor(Runnable done)
+    {
+        if (tinting || colored)
+            return;
+        showTint(trans_out_color);
+        tint.setAlpha(0);
+        tinting = true;
+        tint.animate().alpha(1).setDuration(trans_out).withEndAction(() -> {
+            tinting = false;
+            colored = true;
+            done.run();
+        });
+    }
 
     void fadeIn()
     {
@@ -118,8 +170,9 @@ abstract class Media
     /** done: afterwards; the view is opaque again then */
     void fadeOut(long duration, Runnable done)
     {
-        fading = true;
-        view().animate().alpha(0).setDuration(duration).withEndAction(() -> {
+        fading      = true;
+        fading_view = colored ? tint : view(); // the color covers the picture completely then, which is hidden
+        fading_view.animate().alpha(0).setDuration(duration).withEndAction(() -> {
             cancelFade();
             done.run();
         });
@@ -128,8 +181,8 @@ abstract class Media
     void cancelFade()
     {
         fading = false;
-        view().animate().withEndAction(null).cancel();
-        view().setAlpha(1);
+        fading_view.animate().withEndAction(null).cancel();
+        fading_view.setAlpha(1);
     }
 
     void firstPicture()
@@ -336,6 +389,18 @@ abstract class Media
                 return;
             }
             player.prepareAsync();
+        }
+
+        @Override
+        void firstPicture()
+        {
+            boolean first = !picture && !frozen;
+            super.firstPicture();
+            if (!first || !primary || !fadesToColor() || player == null)
+                return;
+            int length = player.getDuration();
+            if (length > 0)
+                reports.timeLeft(id, length - player.getCurrentPosition());
         }
 
         @Override

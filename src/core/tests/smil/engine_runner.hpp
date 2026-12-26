@@ -188,6 +188,8 @@ namespace garlic::core::tests
                     add("stop " + names[stop->id]);
                     std::erase_if(finishes, [&](const auto &f) { return f.second == stop->id; });
                 }
+                else if (const auto *fade = std::get_if<smil::FadeOutMedia>(&command))
+                    add("fadeOut " + names[fade->id]);
                 else if (const auto *freeze = std::get_if<smil::FreezeMedia>(&command))
                 {
                     add("freeze " + names[freeze->id]);

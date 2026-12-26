@@ -404,6 +404,10 @@ public class GarlicActivity extends Activity implements Media.Reports
                 break;
             case "background": stage.backgroundImage(event.optString("src"), event.optString("path")); break;
             case "start": start(event); break;
+            case "fadeOut":
+                for (Stage.Region region : stage.regions())
+                    region.fadeOut(id);
+                break;
             case "freeze":
                 for (Stage.Region region : stage.regions())
                     if (region.find(id) != null)
@@ -417,7 +421,10 @@ public class GarlicActivity extends Activity implements Media.Reports
                 updateBlack();
                 stage.stop(id);
                 break;
-            case "repeat": forEach(id, Media::replay); break;
+            case "repeat":
+                forEach(id, Media::clearTint);
+                forEach(id, Media::replay);
+                break;
             case "pause":
                 for (Stage.Region region : stage.regions())
                 {
@@ -534,6 +541,8 @@ public class GarlicActivity extends Activity implements Media.Reports
             primary = false;
             medium.trans_in  = event.optLong("transIn");
             medium.trans_out = event.optLong("transOut");
+            medium.trans_in_color  = event.isNull("transInColor") ? null : (int) event.optLong("transInColor");
+            medium.trans_out_color = event.isNull("transOutColor") ? null : (int) event.optLong("transOutColor");
             region.add(medium);
             medium.start();
         }
@@ -562,6 +571,13 @@ public class GarlicActivity extends Activity implements Media.Reports
     {
         if (core != null)
             core.mediaFinished(id);
+    }
+
+    @Override
+    public void timeLeft(long id, long left_ms)
+    {
+        if (core != null)
+            core.mediaTimeLeft(id, left_ms);
     }
 
     @Override

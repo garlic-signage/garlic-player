@@ -458,6 +458,13 @@ namespace player
             if (event->event_id == MPV_EVENT_PLAYBACK_RESTART) // the first frame or sound after loadfile (or a seek)
             {
                 started = true;
+                double left = 0;
+                if (is_video && fadesToColor() && !length_told &&
+                    mpv_get_property(mpv, "time-remaining", MPV_FORMAT_DOUBLE, &left) >= 0)
+                {
+                    time_left   = std::chrono::milliseconds(std::lround(left * 1000));
+                    length_told = true;
+                }
                 continue;
             }
             if (event->event_id != MPV_EVENT_END_FILE || !playing)

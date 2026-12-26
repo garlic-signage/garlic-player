@@ -1,10 +1,11 @@
 // What the player shows: the regions of the current layout and the media in them. The timing is the business of the
 // core; a medium only shows itself and reports what only the page knows (the end of a video, a file that cannot be
-// played, a click) through the callbacks {finished, failed, activated}.
+// played, a click) through the callbacks {finished, timeLeft, failed, activated}.
 //
 // fill: a frozen medium stays as still image (freeze). It lies over the next medium until that one shows its first
 // picture, so there is no black flash between them; only then the still image goes, even if its stop came before.
-// transIn, transOut: it does not go at once then, but fades out over the next medium or to the background.
+// transIn, transOut: it does not go at once then, but fades out over the next medium or to the background. With a color
+// (fadeToColor, fadeFromColor) an area of that color over the medium, its tint, fades in or out instead.
 
 import { Storage } from './storage.js';
 
@@ -32,6 +33,11 @@ class Media {
     introduced = false; // its transIn has begun (or was not needed)
     transIn;         // milliseconds, 0: none
     transOut;
+    transInColor;    // '': crossfade
+    transOutColor;
+    tint = null;     // the element with the color over the medium
+    tinting = false; // fades into the color of its transOut
+    colored = false; // has done so: nothing but the color is visible
 
     #url = null;
     #fade = null; // the animation of fadeOut()
@@ -46,6 +52,8 @@ class Media {
         this.primary = primary;
         this.transIn = event.transIn ?? 0;
         this.transOut = event.transOut ?? 0;
+        this.transInColor = event.transInColor ?? '';
+        this.transOutColor = event.transOutColor ?? '';
         this.#reports = reports;
 
         if (this.kind === 'web')
@@ -82,6 +90,7 @@ class Media {
     stop() {
         if (this.#playable && !this.frozen)
             Media.#unload(this.element);
+        this.clearTint();
         this.element.remove();
         Storage.release(this.#url);
     }
@@ -113,6 +122,48 @@ class Media {
         return true;
     }
 
+    /// The color over the medium, opaque
+    showTint(color) {
+        this.clearTint();
+        this.tint = document.createElement('div');
+        this.tint.className = 'media';
+        this.tint.style.backgroundColor = color;
+        this.tint.style.pointerEvents = 'none';
+        this.element.after(this.tint);
+    }
+
+    clearTint() {
+        this.tint?.remove(); // its animation ends without effect: onfinish checks the element
+        this.tint = null;
+        this.tinting = false;
+        this.colored = false;
+    }
+
+    #animateTint(from, to, duration, done) {
+        const tint = this.tint;
+        tint.animate([{ opacity: from }, { opacity: to }], { duration, fill: 'forwards' }).onfinish = () => {
+            if (tint === this.tint)
+                done();
+        };
+    }
+
+    fadeFromColor() {
+        this.showTint(this.transInColor);
+        this.#animateTint(1, 0, this.transIn, () => this.clearTint());
+    }
+
+    fadeToColor(done) {
+        if (this.tinting || this.colored)
+            return;
+        this.showTint(this.transOutColor);
+        this.tinting = true;
+        this.#animateTint(0, 1, this.transOut, () => {
+            this.tinting = false;
+            this.colored = true;
+            done();
+        });
+    }
+
     fadeIn() {
         this.element.style.opacity = '';
         this.element.animate([{ opacity: 0 }, { opacity: 1 }], { duration: this.transIn });
@@ -121,7 +172,9 @@ class Media {
     /// done: afterwards; the element is opaque again then
     fadeOut(duration, done) {
         this.fading = true;
-        this.#fade = this.element.animate([{ opacity: 1 }, { opacity: 0 }], { duration, fill: 'forwards' });
+        // the color covers the picture completely then, which is hidden (Region)
+        const element = this.colored ? this.tint : this.element;
+        this.#fade = element.animate([{ opacity: 1 }, { opacity: 0 }], { duration, fill: 'forwards' });
         this.#fade.onfinish = () => {
             this.cancelFade();
             done();
@@ -147,6 +200,8 @@ class Media {
         if (this.shown)
             return;
         this.shown = true;
+        if (this.kind === 'video' && this.primary && this.transOutColor !== '' && Number.isFinite(this.element.duration))
+            this.#reports.timeLeft(this.id, (this.element.duration - this.element.currentTime) * 1000);
         this.#reports.shown();
     }
 
@@ -155,6 +210,7 @@ class Media {
         if (!this.#playable)
             return;
         this.#done = false;
+        this.clearTint();
         this.element.currentTime = 0;
         this.#play();
     }
@@ -295,8 +351,12 @@ class Region {
         this.element.append(media.element);
         // from the background: not visible before the fade begins. Not 0: a browser may not draw it at all then and
         // never report the first frame
-        if (media.transIn > 0 && media.hasPicture && !this.#cover)
-            media.element.style.opacity = '0.01';
+        if (media.transIn > 0 && media.hasPicture && !this.#cover) {
+            if (media.transInColor !== '')
+                media.showTint(media.transInColor);
+            else
+                media.element.style.opacity = '0.01';
+        }
         this.#updateOnTop();
     }
 
@@ -323,6 +383,15 @@ class Region {
             this.remove(id);
     }
 
+    /// transOut fadeToColor: the medium ends soon and goes on playing under the color until then
+    fadeOut(id) {
+        const media = this.find(id);
+        if (media?.hasPicture && !media.frozen) {
+            media.fadeToColor(() => this.settle());
+            this.#updateOnTop();
+        }
+    }
+
     /// The stop of the core: a still image waits for settle()
     stop(id) {
         const media = this.find(id);
@@ -338,6 +407,7 @@ class Region {
      *   the medium on top has no picture yet    lies over it
      *   the medium on top has its first picture fades out over it (transIn of that one, else its own transOut) or is
      *                                           covered at once; covered and stopped it goes
+     * With a color: transOut "fades out" into the color and goes then; a transIn from a color covers it at once.
      */
     settle() {
         const top = this.#top;
@@ -348,7 +418,9 @@ class Region {
                 if (media.fading && !media.leaving)
                     media.cancelFade();
                 if (media.leaving && !media.fading) {
-                    if (media.transOut > 0)
+                    if (media.transOut > 0 && media.transOutColor !== '' && !media.colored)
+                        media.fadeToColor(() => this.settle());
+                    else if (media.transOut > 0 && media.transOutColor === '')
                         media.fadeOut(media.transOut, () => this.#faded(media));
                     else
                         this.remove(media.id);
@@ -356,9 +428,16 @@ class Region {
                 continue;
             }
             if (top.shown && !media.covered && !media.fading) {
-                const transIn = top.introduced ? 0 : top.transIn;
-                const duration = transIn || (media.leaving ? media.transOut : 0);
-                if (media === cover && duration > 0)
+                const introduce = !top.introduced && top.transIn > 0;
+                const intoColor = media.transOutColor !== '';
+                let duration = 0;
+                if (introduce)
+                    duration = top.transInColor === '' ? top.transIn : 0;
+                else if (media.leaving && !intoColor)
+                    duration = media.transOut;
+                if (media === cover && !introduce && media.leaving && intoColor && !media.colored)
+                    media.fadeToColor(() => this.settle()); // covered when it is done
+                else if (media === cover && duration > 0)
                     media.fadeOut(duration, () => this.#faded(media));
                 else
                     media.covered = true;
@@ -368,7 +447,9 @@ class Region {
         }
         if (top?.shown && !top.introduced) {
             top.introduced = true;
-            if (top.transIn > 0 && !cover && !top.frozen)
+            if (top.transIn > 0 && top.transInColor !== '' && !top.frozen)
+                top.fadeFromColor();
+            else if (top.transIn > 0 && !cover && !top.frozen)
                 top.fadeIn();
             top.element.style.opacity = '';
         }
@@ -399,6 +480,8 @@ class Region {
         this.media.splice(this.media.indexOf(media), 1);
         this.media.push(media);
         this.element.append(media.element);
+        if (media.tint)
+            media.element.after(media.tint);
         this.#updateOnTop();
     }
 
@@ -424,9 +507,14 @@ class Region {
         for (const media of this.media) {
             media.element.hidden = !media.hasPicture || (media !== top && media !== cover) ||
                 (media.kind === 'web' && media.paused);
-            media.element.style.zIndex = media === cover ? '1' : '';
+            media.element.style.zIndex = media === cover ? '2' : '';
+            if (media.tint) {
+                media.tint.hidden = media.element.hidden;
+                media.tint.style.zIndex = media === cover ? '3' : '1';
+            }
             // a page that is still loading would show beside a still image that does not fill the region
-            media.element.style.visibility = cover && media === top && !top.shown && media.kind === 'web' ? 'hidden' : '';
+            const loading = cover && media === top && !top.shown && media.kind === 'web';
+            media.element.style.visibility = loading || (media.frozen && media.colored) ? 'hidden' : '';
         }
     }
 }
@@ -444,7 +532,7 @@ export class Stage {
     #rootImageSrc = '';
     #backgroundUrls = [];
 
-    /// reports: {finished(id), failed(id, error, reason), activated(id)}, called when a medium reports to the core
+    /// reports: {finished(id), timeLeft(id, ms), failed(id, error, reason), activated(id)}, called when a medium reports to the core
     constructor(element, storage, reports) {
         this.#element = element;
         this.#storage = storage;
@@ -468,6 +556,7 @@ export class Stage {
         case 'layout': this.#newLayout(event); break;
         case 'background': this.#backgroundImage(event); break;
         case 'start': this.#start(event); break;
+        case 'fadeOut': this.#regions.forEach((region) => region.fadeOut(event.id)); break;
         case 'freeze': this.#regions.forEach((region) => region.freeze(event.id)); break;
         case 'stop': this.#stop(event.id); break;
         case 'repeat': this.#forEach(event.id, (media) => media.replay()); break;

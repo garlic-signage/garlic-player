@@ -39,6 +39,7 @@ while (running)
 | `poll()`                   | work off what is due, return the events                           |
 | `nextDeadline()`           | when `poll()` is needed next                                      |
 | `mediaFinished(id)`        | a video or audio ended by itself                                  |
+| `mediaTimeLeft(id, left)`  | a video with `transOut` `fadeToColor` shows its first picture and ends in this time |
 | `mediaFailed(id, error, reason)` | a medium could not be played; error and reason for the event ([smil](smil.md)) |
 | `elementActivated(id)`     | touch or click on a medium                                        |
 | `accessKey(key)`           | a key was pressed                                                 |

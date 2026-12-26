@@ -304,7 +304,14 @@ in the region shows its first picture; that is what avoids the black flash.
 ```
 
 The parser puts the `dur` of the `<transition>` (1 s if missing) into `Media::trans_in` and `trans_out`; 0 means none.
-`transIn`/`transOut` may be a list (`wipe;fade`), the first existing id counts. Every `type` is played as crossfade.
+`transIn`/`transOut` may be a list (`wipe;fade`), the first existing id counts.
+
+| `<transition>`                                  | Played as                                                    |
+|-------------------------------------------------|--------------------------------------------------------------|
+| `type="fade"`, `subtype="fadeToColor"` or `"fadeFromColor"`, `fadeColor` (black if missing) | through a color: `transIn` out of it, `transOut` into it (`trans_in_color`, `trans_out_color`) |
+| everything else                                 | crossfade                                                    |
+
+### Crossfade
 
 The players fade, always with the still image of the ended medium, so one decoder is enough:
 
@@ -317,8 +324,18 @@ The players fade, always with the still image of the ended medium, so one decode
 
 - `transOut` starts when the medium has ended, not before as in SMIL: so nobody needs to know the end in advance
   (an unknown video length, a trigger, a container that cuts), and the picture stands still while it fades.
-- For it the engine sends `FreezeMedia` also without `fill`, and the `StopMedia` in the same `poll()`.
+- For `transOut` the engine sends `FreezeMedia` also without `fill`, and the `StopMedia` in the same `poll()`.
 - The fade starts with the first picture of the new medium, so its loading time does not shorten it.
+
+### Through a color
+
+- `transOut` ends together with the medium, as in SMIL, so the next one does not begin hidden: the engine sends
+  `FadeOutMedia` `trans_out` before the end. It knows the end from a `dur`; for a video without `dur` the player tells
+  it with `mediaTimeLeft()`. With `repeatCount` it comes only in the last pass.
+- An end nobody knew (a trigger, an `end`, a container that cuts): the player fades after the end, over the next medium.
+- Then the color stays until the next medium has its first picture. If nothing follows, it goes with the `StopMedia`.
+- `transIn` begins with the color, which goes with the first picture. A still image before it goes at once.
+- The color covers the whole region.
 
 ### begin and end values
 
@@ -460,6 +477,7 @@ manager parses it first and swaps document and engine only if it is valid; a bro
 |-----------------|------------------------------------------------------------------------------|
 | `StartMedia`    | show instance `id`: `media` (kind, fit, soundLevel …), `source`, `regions`   |
 | `FreezeMedia`   | [fill](#fill): instance `id` has ended; keep its last picture as a still image until its `StopMedia` and free the rest (decoder, web page, file) |
+| `FadeOutMedia`  | [transOut](#transitions) `fadeToColor`: instance `id` ends in `trans_out`; fade it into the color while it plays |
 | `StopMedia`     | remove instance `id`                                                         |
 | `RepeatMedia`   | `repeatCount`: play instance `id` again from the beginning (video, audio); an image just stays |
 | `PauseMedia`, `ResumeMedia` | `excl`: an element is paused by another one and resumed later     |
@@ -467,6 +485,7 @@ manager parses it first and swaps document and engine only if it is valid; a bro
 | Player → engine        | When                                                                  |
 |------------------------|-----------------------------------------------------------------------|
 | `mediaFinished(id)`    | a video or audio ended by itself                                      |
+| `mediaTimeLeft(id, left)` | a video shows its first picture and ends by itself in this time; only needed for `transOut` `fadeToColor` |
 | `mediaFailed(id, error, reason)` | a medium could not be played; an event of IAdea by `MediaError` (source `MediaPlayer`, type error: `contentId`, `resourceURI`, `errorMessage` = reason): `NotAvailable` `MEDIA_NOT_AVAILABLE` (the file is gone), `Open` `MEDIA_OPEN_ERROR` (it does not start; also an unknown command), `Playback` `MEDIA_PLAYBACK_ERROR` (it stops while playing). Once an hour per event and `src` while it keeps failing, so every hourly upload of the event log shows it (a new engine, i.e. a new index version or a restart, reports at once) |
 | `elementActivated(id)` | touch or click on a medium: `id.activateEvent`, `id.click`            |
 | `accessKey(key)`       | a key was pressed: `accesskey(…)`                                     |

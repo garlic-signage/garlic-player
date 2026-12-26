@@ -173,6 +173,7 @@ namespace player
             void stop(garlic::core::smil::InstanceId id);
             void remove(garlic::core::smil::InstanceId id);
             void settleStills();
+            void drawMedia(Media &media, const SDL_FRect &area);
             void forEach(garlic::core::smil::InstanceId id, void (Media::*action)());
             void raise(garlic::core::smil::InstanceId id);
             void blankScreen(garlic::core::smil::InstanceId id);

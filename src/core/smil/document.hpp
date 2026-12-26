@@ -241,6 +241,8 @@ namespace garlic::core::smil
         // transIn, transOut: how long the player fades, from the dur of the <transition>; 0 = no transition
         std::chrono::milliseconds trans_in{0};
         std::chrono::milliseconds trans_out{0};
+        std::string               trans_in_color;  // fadeFromColor: out of this color; empty = crossfade
+        std::string               trans_out_color; // fadeToColor: into this color; empty = crossfade
 
         // from <param name="…" value="…">
         std::string  log_content_id; // logContentId: contentId in the play log

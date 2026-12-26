@@ -64,6 +64,14 @@ namespace garlic::core::smil
         InstanceId id = 0;
     };
 
+    /// transOut fadeToColor: the medium ends in trans_out. The player fades it into trans_out_color while it goes on
+    /// playing; its FreezeMedia and StopMedia follow at the end. Without it (the end was not known) the player fades
+    /// after the end.
+    struct FadeOutMedia
+    {
+        InstanceId id = 0;
+    };
+
     struct StopMedia
     {
         InstanceId id = 0;
@@ -85,7 +93,7 @@ namespace garlic::core::smil
         InstanceId id = 0;
     };
 
-    using Command = std::variant<StartMedia, FreezeMedia, StopMedia, RepeatMedia, PauseMedia, ResumeMedia>;
+    using Command = std::variant<StartMedia, FadeOutMedia, FreezeMedia, StopMedia, RepeatMedia, PauseMedia, ResumeMedia>;
 
     /// Access to the media cache, garlic-lib: MediaManager.
     class MediaSource
@@ -156,6 +164,10 @@ namespace garlic::core::smil
             /// The medium ended by itself (video, audio). Ignored if a dur decides the end.
             void mediaFinished(InstanceId id);
 
+            /// The video plays and ends by itself in this time, for the FadeOutMedia of a video without dur. Once per
+            /// instance, with the first picture; a repeat takes the same time again.
+            void mediaTimeLeft(InstanceId id, std::chrono::milliseconds left);
+
             /**
              * The medium could not be played. Like an early end: a dur still decides the end, no play log. An event of
              * the error (MEDIA_NOT_AVAILABLE, MEDIA_OPEN_ERROR, MEDIA_PLAYBACK_ERROR) with the reason of the frontend,
@@ -224,6 +236,7 @@ namespace garlic::core::smil
                 // media
                 InstanceId                            instance = 0;
                 bool                                  failed   = false;
+                std::chrono::milliseconds             length{0}; // of a video, from the player; 0 = not known
                 bool                                  skipping = false; // skipped, ends after skip_delay
                 bool                                  deferred = false; // excl: waits in the queue to start
                 bool                                  paused   = false; // excl: frozen in the queue
@@ -257,7 +270,8 @@ namespace garlic::core::smil
                 SimpleEnd, // dur of a medium or a container has elapsed
                 Skipped,   // skip_delay of a skipped element has elapsed
                 End,       // a time of the end attribute
-                Begin      // a time of the begin attribute
+                Begin,     // a time of the begin attribute
+                FadeOut    // transOut of a medium begins, trans_out before its end
             };
 
             struct Scheduled
@@ -410,6 +424,7 @@ namespace garlic::core::smil
             // media
             void startMedia(std::size_t node, std::chrono::milliseconds elapsed);
             void mediaSimpleEnd(std::size_t node);
+            void planFadeOut(std::size_t node, std::chrono::milliseconds left);
             void endMedia(std::size_t node);
             void earlyEnd(std::size_t node);
     };

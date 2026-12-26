@@ -135,8 +135,8 @@ namespace garlic::core
     };
 
     /// Everything the frontend gets from poll(), in this order: e.g. StopMedia of the old index, NewLayout, StartMedia.
-    using CoreEvent = std::variant<smil::StartMedia, smil::FreezeMedia, smil::StopMedia, smil::RepeatMedia, smil::PauseMedia,
-                                   smil::ResumeMedia, NewLayout, BackgroundImage, tasks::ClearCaches, Screenshot,
+    using CoreEvent = std::variant<smil::StartMedia, smil::FadeOutMedia, smil::FreezeMedia, smil::StopMedia, smil::RepeatMedia,
+                                   smil::PauseMedia, smil::ResumeMedia, NewLayout, BackgroundImage, tasks::ClearCaches, Screenshot,
                                    ScreenPower, DeviceSettings, Downloads>;
 
     struct PlayerRuntimeConfig
@@ -248,6 +248,7 @@ namespace garlic::core
 
             // from the frontend
             void mediaFinished(smil::InstanceId id);
+            void mediaTimeLeft(smil::InstanceId id, std::chrono::milliseconds left);
             void mediaFailed(smil::InstanceId id, smil::MediaError error = smil::MediaError::Open,
                              std::string_view reason = {});
             void elementActivated(smil::InstanceId id);

@@ -20,6 +20,8 @@
 
 #include "media.hpp"
 
+#include <utility>
+
 struct mpv_handle;
 struct mpv_render_context;
 
@@ -65,6 +67,7 @@ namespace player
             void update() override;
             [[nodiscard]] bool hasPicture() const override { return !is_video || has_picture; }
             void freeze() override;
+            std::optional<std::chrono::milliseconds> takeTimeLeft() override { return std::exchange(time_left, {}); }
             void draw(SDL_Renderer &renderer, const SDL_FRect &area) override;
 
         private:
@@ -76,6 +79,8 @@ namespace player
             bool                started = false; // played since the last loadfile: an error now is a playback error
             bool                new_frame = false;
             bool                has_picture = false; // a frame was drawn into the texture
+            bool                length_told = false;
+            std::optional<std::chrono::milliseconds> time_left;
             int                 video_width  = 0; // as shown, from mpv (dwidth, dheight); 0 until it knows
             int                 video_height = 0;
 

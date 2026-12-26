@@ -280,6 +280,67 @@ TEST_CASE("transOut with fill: frozen once")
     CHECK(runner.run(10s) == "0s start a | 1s freeze a | 1s start b | 1s stop a | 2s stop b");
 }
 
+namespace
+{
+    const char *const to_color = R"(<transition xml:id="black" type="fade" subtype="fadeToColor" dur="1s"/>)";
+}
+
+TEST_CASE("fadeToColor, fadeFromColor: the color, black if missing; not for other types")
+{
+    auto document = parse(R"(<smil><head>
+        <transition xml:id="to" type="fade" subtype="fadeToColor" fadeColor="#ff0000"/>
+        <transition xml:id="from" type="fade" subtype="fadeFromColor"/>
+        <transition xml:id="cross" type="fade" subtype="crossfade" fadeColor="red"/>
+        <transition xml:id="bar" type="barWipe" subtype="leftToRight"/></head><body>
+        <img src="1" dur="1s" transIn="from" transOut="to"/>
+        <img src="2" dur="1s" transIn="cross" transOut="bar"/></body></smil>)");
+    REQUIRE(document.has_value());
+    auto media = [&](std::size_t i) { return std::get<Media>(document->body.children.at(i)); };
+    CHECK(media(0).trans_in_color == "black");
+    CHECK(media(0).trans_out_color == "#ff0000");
+    CHECK(media(0).trans_out == 1s);
+    CHECK(media(1).trans_in_color.empty());
+    CHECK(media(1).trans_out_color.empty());
+    CHECK(media(1).trans_out == 1s);
+}
+
+TEST_CASE("fadeToColor: begins before the end of dur, only in the last pass")
+{
+    auto runner = EngineRunner::body(R"(<img xml:id="a" src="a.jpg" dur="3s" repeatCount="2" transOut="black"/>
+        <img xml:id="b" src="b.jpg" dur="500ms" transOut="black"/>)", to_color);
+    CHECK(runner.run(10s) == "0s start a | 3s repeat a | 5s fadeOut a | 6s freeze a | 6s start b | 6s fadeOut b | 6s stop a | "
+                             "6.500s freeze b | 6.500s stop b");
+}
+
+TEST_CASE("fadeToColor: a video without dur, the player tells its length")
+{
+    auto runner = EngineRunner::body(R"(<video xml:id="a" src="a.mp4" repeatCount="2" transOut="black"/>)", to_color);
+    runner.media_length["a.mp4"] = 4s;
+    runner.run(0s);
+    runner.engine->mediaTimeLeft(runner.starts.at(0).id, 4s);
+    CHECK(runner.runFor(10s) == "0s start a | 4s repeat a | 7s fadeOut a | 8s freeze a | 8s stop a");
+}
+
+TEST_CASE("fadeToColor: an end that comes earlier voids it, a pause delays it")
+{
+    auto cut = EngineRunner::body(R"(<img xml:id="a" src="a.jpg" dur="5s" end="2s" transOut="black"/>)", to_color);
+    CHECK(cut.run(10s) == "0s start a | 2s freeze a | 2s stop a");
+
+    auto pause = EngineRunner::body(R"(<excl><priorityClass peers="pause">
+        <img xml:id="a" src="a.jpg" begin="0s" dur="3s" transOut="black"/>
+        <img xml:id="b" src="b.jpg" begin="1s" dur="4s"/></priorityClass></excl>)", to_color);
+    CHECK(pause.run(10s) == "0s start a | 1s pause a | 1s start b | 5s stop b | 5s resume a | 6s fadeOut a | 7s freeze a | 7s stop a");
+}
+
+TEST_CASE("crossfade: no fadeOut, dur decides over the length of a video")
+{
+    auto runner = EngineRunner::body(R"(<video xml:id="a" src="a.mp4" dur="3s" transOut="fade"/>)",
+                                     R"(<transition xml:id="fade" dur="1s"/>)");
+    runner.run(0s);
+    runner.engine->mediaTimeLeft(runner.starts.at(0).id, 2s);
+    CHECK(runner.runFor(10s) == "0s start a | 3s freeze a | 3s stop a");
+}
+
 TEST_CASE("play log: a frozen medium is logged once, when it ends")
 {
     auto runner = EngineRunner::body(R"(<par dur="9s"><img xml:id="a" src="a.jpg" dur="1s" fill="freeze">

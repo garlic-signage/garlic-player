@@ -43,7 +43,8 @@ import java.util.List;
  *
  * fill: a frozen medium stays as still image. It lies over the next medium until that one has its first picture, so
  * there is no black flash between them; only then it goes, even if its stop came before. transIn, transOut: it does not
- * go at once then, but fades out over the next medium or to the background.
+ * go at once then, but fades out over the next medium or to the background. With a color (fadeToColor, fadeFromColor) an
+ * area of that color over the medium, its tint, fades in or out instead.
  */
 final class Stage extends FrameLayout
 {
@@ -81,6 +82,8 @@ final class Stage extends FrameLayout
             // from the background: not visible before the fade begins; not 0, a web page may not be drawn at all then
             if (medium.canFadeIn() && cover() == null)
                 view.setAlpha(0.01f);
+            if (medium.fadesFromColor() && cover() == null)
+                medium.showTint(medium.trans_in_color);
             if (view != null)
                 addView(view, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
             update();
@@ -100,6 +103,7 @@ final class Stage extends FrameLayout
             if (medium == null)
                 return;
             medium.stop();
+            medium.clearTint();
             media.remove(medium);
             if (medium.view() != null)
                 removeView(medium.view());
@@ -121,6 +125,16 @@ final class Stage extends FrameLayout
             medium.freeze(done);
         }
 
+        /** transOut fadeToColor: the medium ends soon and goes on playing under the color until then */
+        void fadeOut(long id)
+        {
+            Media medium = find(id);
+            if (medium == null || medium.frozen || !medium.fadesToColor())
+                return;
+            medium.fadeToColor(this::settle);
+            update();
+        }
+
         /** The stop of the core: a still image waits for settle() */
         void stop(long id)
         {
@@ -137,6 +151,7 @@ final class Stage extends FrameLayout
          *   the medium on top has no picture yet    lies over it
          *   the medium on top has its first picture fades out over it (transIn of that one, else its own transOut) or
          *                                           is covered at once; covered and stopped it goes
+         * With a color: transOut "fades out" into the color and goes then; a transIn from a color covers it at once.
          */
         void settle()
         {
@@ -158,7 +173,9 @@ final class Stage extends FrameLayout
                         medium.cancelFade();
                     if (medium.leaving && !medium.fading)
                     {
-                        if (medium.trans_out > 0)
+                        if (medium.fadesToColor() && !medium.colored)
+                            medium.fadeToColor(this::settle);
+                        else if (medium.trans_out > 0 && !medium.fadesToColor())
                             medium.fadeOut(medium.trans_out, () -> faded(medium));
                         else
                             remove(medium.id);
@@ -167,10 +184,15 @@ final class Stage extends FrameLayout
                 }
                 if (top.picture && !medium.covered && !medium.fading)
                 {
-                    long duration = top.introduced ? 0 : top.trans_in;
-                    if (duration == 0 && medium.leaving)
+                    boolean introduce = !top.introduced && top.trans_in > 0;
+                    long    duration  = 0;
+                    if (introduce && !top.fadesFromColor())
+                        duration = top.trans_in;
+                    if (!introduce && medium.leaving && !medium.fadesToColor())
                         duration = medium.trans_out;
-                    if (medium == cover && duration > 0)
+                    if (medium == cover && !introduce && medium.leaving && medium.fadesToColor() && !medium.colored)
+                        medium.fadeToColor(this::settle); // covered when it is done
+                    else if (medium == cover && duration > 0)
                         medium.fadeOut(duration, () -> faded(medium));
                     else
                         medium.covered = true;
@@ -181,6 +203,8 @@ final class Stage extends FrameLayout
             if (top != null && top.picture && !top.introduced)
             {
                 top.introduced = true;
+                if (top.fadesFromColor() && !top.frozen)
+                    top.fadeFromColor();
                 if (top.canFadeIn() && cover == null && !top.frozen)
                     top.fadeIn();
                 else if (!top.fading)
@@ -212,7 +236,10 @@ final class Stage extends FrameLayout
         void clear()
         {
             for (Media medium : new ArrayList<>(media))
+            {
                 medium.stop();
+                medium.clearTint();
+            }
             media.clear();
             removeAllViews();
         }
@@ -247,11 +274,31 @@ final class Stage extends FrameLayout
             Media top   = top();
             Media cover = cover();
             for (Media medium : media)
-                if (medium.view() != null)
-                    medium.view().setVisibility((medium == top || medium == cover) &&
-                                                !(medium.kind.equals("web") && medium.paused) ? VISIBLE : INVISIBLE);
-            if (cover != null && getChildAt(getChildCount() - 1) != cover.view())
-                cover.view().bringToFront();
+            {
+                if (medium.view() == null)
+                    continue;
+                boolean shown = (medium == top || medium == cover) && !(medium.kind.equals("web") && medium.paused);
+                medium.view().setVisibility(shown && !(medium.frozen && medium.colored) ? VISIBLE : INVISIBLE);
+                if (medium.tint == null)
+                    continue;
+                if (medium.tint.getParent() == null)
+                    addView(medium.tint, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+                medium.tint.setVisibility(shown ? VISIBLE : INVISIBLE);
+            }
+            // from below: the medium on top, its color, the still image, its color
+            List<View> order = new ArrayList<>();
+            if (top != null && top.tint != null)
+                order.add(top.tint);
+            if (cover != null)
+                order.add(cover.view());
+            if (cover != null && cover.tint != null)
+                order.add(cover.tint);
+            boolean sorted = true;
+            for (int i = 0; i < order.size(); ++i)
+                sorted = sorted && getChildAt(getChildCount() - order.size() + i) == order.get(i);
+            if (!sorted)
+                for (View view : order)
+                    view.bringToFront();
         }
 
         Media topMedium()

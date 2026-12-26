@@ -46,6 +46,7 @@ class GarlicPlayer {
         const error = this.#player.start();
         this.#stage = new Stage(document.getElementById('stage'), this.#storage, {
             finished: (id) => this.#call(() => this.#player.mediaFinished(id)),
+            timeLeft: (id, ms) => this.#call(() => this.#player.mediaTimeLeft(id, ms)),
             failed: (id, error, reason) => this.#call(() => this.#player.mediaFailed(id, error, reason ?? '')),
             activated: (id) => this.#call(() => this.#player.activated(id)),
         });

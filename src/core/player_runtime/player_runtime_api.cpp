@@ -324,6 +324,12 @@ namespace garlic::core
             engine->mediaFinished(id);
     }
 
+    void PlayerRuntimeApi::mediaTimeLeft(smil::InstanceId id, std::chrono::milliseconds left)
+    {
+        if (engine)
+            engine->mediaTimeLeft(id, left);
+    }
+
     void PlayerRuntimeApi::mediaFailed(smil::InstanceId id, smil::MediaError error, std::string_view reason)
     {
         if (engine)

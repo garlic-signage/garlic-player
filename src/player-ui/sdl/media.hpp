@@ -18,6 +18,7 @@
 #ifndef PLAYER_UI_SDL_MEDIA_HPP
 #define PLAYER_UI_SDL_MEDIA_HPP
 
+#include "color.hpp"
 #include "place.hpp"
 #include "smil/document.hpp"
 
@@ -96,6 +97,7 @@ namespace player
             /// transIn, transOut of the SMIL; the window sets the opacity before draw()
             [[nodiscard]] std::chrono::milliseconds transIn() const { return smil.trans_in; }
             [[nodiscard]] std::chrono::milliseconds transOut() const { return smil.trans_out; }
+            [[nodiscard]] const std::string        &transInColor() const { return smil.trans_in_color; }
             float                                   opacity = 1;
 
             struct Fade
@@ -106,6 +108,20 @@ namespace player
             };
             std::optional<Fade> fade;
             [[nodiscard]] bool  fadesOut() const { return fade && fade->out; }
+
+            /// fadeToColor, fadeFromColor: an area of a color over the medium. Kept by the window.
+            [[nodiscard]] bool fadesFromColor() const { return smil.trans_in.count() > 0 && !smil.trans_in_color.empty(); }
+            [[nodiscard]] bool fadesToColor() const { return smil.trans_out.count() > 0 && !smil.trans_out_color.empty(); }
+            float              tint = 0; // opacity of the color
+            std::optional<ui::Color> tint_color;
+            std::optional<Fade>      tint_fade;       // out: into the color
+            bool                     colored = false; // in the color of its transOut completely
+            void fadeFromColor(std::chrono::steady_clock::time_point now);
+            void fadeToColor(std::chrono::steady_clock::time_point now);
+            void clearTint();
+
+            /// Once, with the first picture of a video that fades to a color: the time until its end
+            virtual std::optional<std::chrono::milliseconds> takeTimeLeft() { return std::nullopt; }
 
             /// Once per loop turn, e.g. to take the events of a player library
             virtual void update() {}

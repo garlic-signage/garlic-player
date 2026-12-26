@@ -123,6 +123,10 @@ namespace garlic::core::smil
                     tryStart(event.node, event.elapsed);
                     settle(event.node);
                     break;
+                case EventType::FadeOut:
+                    if (!mayRepeat(event.node)) // only at the end of the last pass
+                        pending.emplace_back(FadeOutMedia{n.instance});
+                    break;
             }
         }
         event_time.reset();
@@ -146,6 +150,18 @@ namespace garlic::core::smil
     {
         if (auto node = findInstance(id))
             earlyEnd(*node);
+    }
+
+    void Engine::mediaTimeLeft(InstanceId id, milliseconds left)
+    {
+        auto node = findInstance(id);
+        if (!node || hasDur(nodes[*node].media->timing) || left <= milliseconds(0))
+            return;
+        nodes[*node].length = left;
+        for (std::size_t n = *node; n != 0; n = nodes[n].parent)
+            if (nodes[n].paused) // its events are frozen; the fade comes after the end then
+                return;
+        planFadeOut(*node, left);
     }
 
     void Engine::mediaFailed(InstanceId id, MediaError error, std::string_view reason)
@@ -1319,15 +1335,27 @@ namespace garlic::core::smil
         m.skipping          = false;
         m.instance          = ++next_instance;
         m.failed            = false;
+        m.length            = milliseconds(0);
         m.started_at        = clock.now();
         m.remaining_repeats = media.timing.repeat_count;
         ++m.generation;
         pending.emplace_back(StartMedia{m.instance, &media, std::move(source), regionsOf(media)});
         if (has_clock)
+        {
             at(timeBase() + dur.value - elapsed, node, EventType::SimpleEnd);
+            planFadeOut(node, dur.value - elapsed);
+        }
         elementBegun(node);
         regionTaken(node);
         announceBegin(node);
+    }
+
+    /// transOut fadeToColor: the medium ends in this time, so the fade begins trans_out before.
+    void Engine::planFadeOut(std::size_t node, milliseconds left)
+    {
+        const Media &media = *nodes[node].media;
+        if (media.trans_out > milliseconds(0) && !media.trans_out_color.empty() && hasPicture(media))
+            at(timeBase() + std::max(left - media.trans_out, milliseconds(0)), node, EventType::FadeOut);
     }
 
     /// The player reports the end (or a failure): only counts if no dur decides, garlic-lib: finishIntrinsicDuration.
@@ -1349,7 +1377,12 @@ namespace garlic::core::smil
             m.failed = false;
             pending.emplace_back(RepeatMedia{m.instance});
             if (timing.dur.type == Duration::Type::Clock && timing.dur.value.count() > 0)
+            {
                 at(timeBase() + timing.dur.value, node, EventType::SimpleEnd);
+                planFadeOut(node, timing.dur.value);
+            }
+            else if (m.length > milliseconds(0))
+                planFadeOut(node, m.length);
             return;
         }
         endMedia(node);

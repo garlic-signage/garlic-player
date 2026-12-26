@@ -221,6 +221,31 @@ namespace player
     {
     }
 
+    void Media::fadeFromColor(std::chrono::steady_clock::time_point now)
+    {
+        clearTint();
+        tint_color = parseColor(smil.trans_in_color);
+        tint       = 1;
+        tint_fade  = Fade{false, now, smil.trans_in};
+    }
+
+    void Media::fadeToColor(std::chrono::steady_clock::time_point now)
+    {
+        if (colored || (tint_fade && tint_fade->out))
+            return;
+        clearTint();
+        tint_color = parseColor(smil.trans_out_color);
+        tint_fade  = Fade{true, now, smil.trans_out};
+    }
+
+    void Media::clearTint()
+    {
+        tint    = 0;
+        colored = false;
+        tint_color.reset();
+        tint_fade.reset();
+    }
+
     std::string Media::fit() const
     {
         return lower(smil.fit.empty() ? region.fit : smil.fit);
