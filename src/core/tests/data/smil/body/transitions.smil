@@ -11,35 +11,35 @@
 		<transition xml:id="from_black" type="fade" subtype="fadeFromColor" dur="600ms" />
 		<transition xml:id="to_red" type="fade" subtype="fadeToColor" fadeColor="#ff0000" dur="600ms" />
 		<transition xml:id="from_red" type="fade" subtype="fadeFromColor" fadeColor="#ff0000" dur="600ms" />
-		<transition xml:id="wipe_right" type="barWipe" subtype="leftToRight" borderWidth="600" borderColor="blend" dur="600ms" />
-		<transition xml:id="wipe_left" type="barWipe" subtype="leftToRight" direction="reverse" borderWidth="600" borderColor="blend" dur="600ms" />
-		<transition xml:id="wipe_down" type="barWipe" subtype="topToBottom" borderWidth="400" borderColor="blend" dur="600ms" />
-		<transition xml:id="wipe_up" type="barWipe" subtype="topToBottom" direction="reverse" borderWidth="400" borderColor="blend" dur="600ms" />
-		<transition xml:id="iris_out" type="irisWipe" subtype="rectangle" borderWidth="200" borderColor="blend" dur="600ms" />
-		<transition xml:id="iris_in" type="irisWipe" subtype="rectangle" direction="reverse" borderWidth="200" borderColor="blend" dur="600ms" />
-		<transition xml:id="diamond_out" type="irisWipe" subtype="diamond" borderWidth="200" borderColor="blend" dur="600ms" />
-		<transition xml:id="diamond_in" type="irisWipe" subtype="diamond" direction="reverse" borderWidth="200" borderColor="blend" dur="600ms" />
-		<transition xml:id="clock_12" type="clockWipe" subtype="clockwiseTwelve" borderWidth="200" borderColor="blend" dur="600ms" />
-		<transition xml:id="clock_3" type="clockWipe" subtype="clockwiseThree" borderWidth="200" borderColor="blend" dur="600ms" />
-		<transition xml:id="clock_6" type="clockWipe" subtype="clockwiseSix" borderWidth="200" borderColor="blend" dur="600ms" />
-		<transition xml:id="clock_9_back" type="clockWipe" subtype="clockwiseNine" direction="reverse" borderWidth="200" borderColor="blend" dur="600ms" />
-		<transition xml:id="snake_across" type="snakeWipe" subtype="topLeftHorizontal" borderWidth="200" borderColor="blend" dur="600ms" />
-		<transition xml:id="snake_down" type="snakeWipe" subtype="topLeftVertical" borderWidth="200" borderColor="blend" dur="600ms" />
-		<transition xml:id="snake_diagonal" type="snakeWipe" subtype="topLeftDiagonal" borderWidth="200" borderColor="blend" dur="600ms" />
-		<transition xml:id="snake_top_right" type="snakeWipe" subtype="topRightDiagonal" borderWidth="200" borderColor="blend" dur="600ms" />
-		<transition xml:id="snake_bottom_right" type="snakeWipe" subtype="bottomRightDiagonal" borderWidth="200" borderColor="blend" dur="600ms" />
-		<transition xml:id="snake_bottom_left_back" type="snakeWipe" subtype="bottomLeftDiagonal" direction="reverse" borderWidth="200" borderColor="blend" dur="600ms" />
-		<transition xml:id="barn_vertical" type="barnDoorWipe" subtype="vertical" borderWidth="200" borderColor="blend" dur="600ms" />
-		<transition xml:id="barn_horizontal" type="barnDoorWipe" subtype="horizontal" direction="reverse" borderWidth="200" borderColor="blend" dur="600ms" />
-		<transition xml:id="barn_bottom_left" type="barnDoorWipe" subtype="diagonalBottomLeft" borderWidth="200" borderColor="blend" dur="600ms" />
-		<transition xml:id="barn_top_left" type="barnDoorWipe" subtype="diagonalTopLeft" borderWidth="200" borderColor="blend" dur="600ms" />
-		<transition xml:id="diagonal_left" type="diagonalWipe" subtype="topLeft" borderWidth="200" borderColor="blend" dur="600ms" />
-		<transition xml:id="diagonal_right" type="diagonalWipe" subtype="topRight" borderWidth="200" borderColor="blend" dur="600ms" />
-		<transition xml:id="diagonal_back" type="diagonalWipe" subtype="topLeft" direction="reverse" borderWidth="200" borderColor="blend" dur="600ms" />
-		<transition xml:id="circle_out" type="ellipseWipe" subtype="circle" borderWidth="200" borderColor="blend" dur="600ms" />
-		<transition xml:id="circle_in" type="ellipseWipe" subtype="circle" direction="reverse" borderWidth="200" borderColor="blend" dur="600ms" />
-		<transition xml:id="ellipse_wide" type="ellipseWipe" subtype="horizontal" borderWidth="200" borderColor="blend" dur="600ms" />
-		<transition xml:id="ellipse_high" type="ellipseWipe" subtype="vertical" borderWidth="200" borderColor="blend" dur="600ms" />
+		<transition xml:id="wipe_right" type="barWipe" subtype="leftToRight" borderWidth="600" borderColor="blend" dur="900ms" />
+		<transition xml:id="wipe_left" type="barWipe" subtype="leftToRight" direction="reverse" borderWidth="600" borderColor="blend" dur="900ms" />
+		<transition xml:id="wipe_down" type="barWipe" subtype="topToBottom" borderWidth="400" borderColor="blend" dur="900ms" />
+		<transition xml:id="wipe_up" type="barWipe" subtype="topToBottom" direction="reverse" borderWidth="400" borderColor="blend" dur="900ms" />
+		<transition xml:id="iris_out" type="irisWipe" subtype="rectangle" borderWidth="200" borderColor="blend" dur="900ms" />
+		<transition xml:id="iris_in" type="irisWipe" subtype="rectangle" direction="reverse" borderWidth="200" borderColor="blend" dur="900ms" />
+		<transition xml:id="diamond_out" type="irisWipe" subtype="diamond" borderWidth="200" borderColor="blend" dur="900ms" />
+		<transition xml:id="diamond_in" type="irisWipe" subtype="diamond" direction="reverse" borderWidth="200" borderColor="blend" dur="900ms" />
+		<transition xml:id="clock_12" type="clockWipe" subtype="clockwiseTwelve" borderWidth="200" borderColor="blend" dur="1200ms" />
+		<transition xml:id="clock_3" type="clockWipe" subtype="clockwiseThree" borderWidth="200" borderColor="blend" dur="1200ms" />
+		<transition xml:id="clock_6" type="clockWipe" subtype="clockwiseSix" borderWidth="200" borderColor="blend" dur="1200ms" />
+		<transition xml:id="clock_9_back" type="clockWipe" subtype="clockwiseNine" direction="reverse" borderWidth="200" borderColor="blend" dur="1200ms" />
+		<transition xml:id="snake_across" type="snakeWipe" subtype="topLeftHorizontal" borderWidth="200" borderColor="blend" dur="1200ms" />
+		<transition xml:id="snake_down" type="snakeWipe" subtype="topLeftVertical" borderWidth="200" borderColor="blend" dur="1200ms" />
+		<transition xml:id="snake_diagonal" type="snakeWipe" subtype="topLeftDiagonal" borderWidth="200" borderColor="blend" dur="1200ms" />
+		<transition xml:id="snake_top_right" type="snakeWipe" subtype="topRightDiagonal" borderWidth="200" borderColor="blend" dur="1200ms" />
+		<transition xml:id="snake_bottom_right" type="snakeWipe" subtype="bottomRightDiagonal" borderWidth="200" borderColor="blend" dur="1200ms" />
+		<transition xml:id="snake_bottom_left_back" type="snakeWipe" subtype="bottomLeftDiagonal" direction="reverse" borderWidth="200" borderColor="blend" dur="1200ms" />
+		<transition xml:id="barn_vertical" type="barnDoorWipe" subtype="vertical" borderWidth="200" borderColor="blend" dur="900ms" />
+		<transition xml:id="barn_horizontal" type="barnDoorWipe" subtype="horizontal" direction="reverse" borderWidth="200" borderColor="blend" dur="900ms" />
+		<transition xml:id="barn_bottom_left" type="barnDoorWipe" subtype="diagonalBottomLeft" borderWidth="200" borderColor="blend" dur="900ms" />
+		<transition xml:id="barn_top_left" type="barnDoorWipe" subtype="diagonalTopLeft" borderWidth="200" borderColor="blend" dur="900ms" />
+		<transition xml:id="diagonal_left" type="diagonalWipe" subtype="topLeft" borderWidth="200" borderColor="blend" dur="900ms" />
+		<transition xml:id="diagonal_right" type="diagonalWipe" subtype="topRight" borderWidth="200" borderColor="blend" dur="900ms" />
+		<transition xml:id="diagonal_back" type="diagonalWipe" subtype="topLeft" direction="reverse" borderWidth="200" borderColor="blend" dur="900ms" />
+		<transition xml:id="circle_out" type="ellipseWipe" subtype="circle" borderWidth="200" borderColor="blend" dur="900ms" />
+		<transition xml:id="circle_in" type="ellipseWipe" subtype="circle" direction="reverse" borderWidth="200" borderColor="blend" dur="900ms" />
+		<transition xml:id="ellipse_wide" type="ellipseWipe" subtype="horizontal" borderWidth="200" borderColor="blend" dur="900ms" />
+		<transition xml:id="ellipse_high" type="ellipseWipe" subtype="vertical" borderWidth="200" borderColor="blend" dur="900ms" />
 	</head>
 	<body>
 		<seq repeatCount="indefinite" fillDefault="transition">
@@ -50,7 +50,7 @@
 
 			<!-- through black: image, video in its own length, web page; then through red -->
 			<img xml:id="color_img" src="../../images/0002.jpg" dur="4s" region="screen" fit="fill" transIn="crossfade" transOut="to_black" />
-			<video xml:id="color_video" src="../../videos/0004.webm" region="screen" fit="fill" transIn="from_black" transOut="to_black" />
+			<video xml:id="color_video" src="../../videos/0001.mp4" region="screen" fit="fill" transIn="from_black" transOut="to_black" />
 			<text xml:id="color_web" src="https://example.com" dur="5s" region="screen" transIn="from_black" transOut="to_red" />
 			<img xml:id="color_img2" src="../../images/0003.jpg" dur="4s" region="screen" fit="fill" transIn="from_red" />
 
@@ -58,7 +58,7 @@
 			<video xml:id="wipe_video" src="../../videos/0001.mp4" dur="4s" region="screen" fit="fill" transIn="wipe_right" />
 			<text xml:id="wipe_web" src="https://example.com" dur="5s" region="screen" transIn="wipe_left" />
 			<img xml:id="wipe_img" src="../../images/0004.jpg" dur="4s" region="screen" fit="fill" transIn="wipe_down" />
-			<video xml:id="wipe_video2" src="../../videos/0004.webm" dur="4s" region="screen" fit="fill" transIn="wipe_up" />
+			<video xml:id="wipe_video2" src="../../videos/0001.mp4" dur="4s" region="screen" fit="fill" transIn="wipe_up" />
 			<video xml:id="wipe_video3" src="../../videos/0001.mp4" dur="4s" region="screen" fit="fill" transIn="wipe_right" transOut="wipe_left" />
 
 			<!-- iris: rectangle and diamond, each from the center and back into it -->
@@ -68,7 +68,7 @@
 			<img xml:id="diamond_in_img" src="../../images/0007.jpg" dur="3s" region="screen" fit="fill" transIn="diamond_in" />
 
 			<!-- clock: from twelve, three, six, and from nine counterclockwise -->
-			<video xml:id="clock_12_video" src="../../videos/0004.webm" dur="4s" region="screen" fit="fill" transIn="clock_12" />
+			<video xml:id="clock_12_video" src="../../videos/0001.mp4" dur="4s" region="screen" fit="fill" transIn="clock_12" />
 			<text xml:id="clock_3_web" src="https://example.com" dur="4s" region="screen" transIn="clock_3" />
 			<img xml:id="clock_6_img" src="../../images/0008.jpg" dur="3s" region="screen" fit="fill" transIn="clock_6" />
 			<video xml:id="clock_9_video" src="../../videos/0001.mp4" dur="4s" region="screen" fit="fill" transIn="clock_9_back" />
@@ -76,14 +76,14 @@
 			<!-- snake: along the rows, the columns, the diagonals from each corner, the last one backwards -->
 			<text xml:id="snake_across_web" src="https://example.com" dur="4s" region="screen" transIn="snake_across" />
 			<img xml:id="snake_down_img" src="../../images/0009.jpg" dur="3s" region="screen" fit="fill" transIn="snake_down" />
-			<video xml:id="snake_diagonal_video" src="../../videos/0004.webm" dur="4s" region="screen" fit="fill" transIn="snake_diagonal" />
+			<video xml:id="snake_diagonal_video" src="../../videos/0001.mp4" dur="4s" region="screen" fit="fill" transIn="snake_diagonal" />
 			<img xml:id="snake_top_right_img" src="../../images/0010.jpg" dur="3s" region="screen" fit="fill" transIn="snake_top_right" />
 			<img xml:id="snake_bottom_right_img" src="../../images/0011.jpg" dur="3s" region="screen" fit="fill" transIn="snake_bottom_right" />
 			<video xml:id="snake_bottom_left_video" src="../../videos/0001.mp4" dur="4s" region="screen" fit="fill" transIn="snake_bottom_left_back" />
 
 			<!-- barn door: to the sides, together from top and bottom, open along both diagonals -->
 			<img xml:id="barn_vertical_img" src="../../images/0012.jpg" dur="3s" region="screen" fit="fill" transIn="barn_vertical" />
-			<video xml:id="barn_horizontal_video" src="../../videos/0004.webm" dur="4s" region="screen" fit="fill" transIn="barn_horizontal" />
+			<video xml:id="barn_horizontal_video" src="../../videos/0001.mp4" dur="4s" region="screen" fit="fill" transIn="barn_horizontal" />
 			<text xml:id="barn_bottom_left_web" src="https://example.com" dur="4s" region="screen" transIn="barn_bottom_left" />
 			<img xml:id="barn_top_left_img" src="../../images/0013.jpg" dur="3s" region="screen" fit="fill" transIn="barn_top_left" />
 
@@ -93,7 +93,7 @@
 			<img xml:id="diagonal_back_img" src="../../images/0014.jpg" dur="3s" region="screen" fit="fill" transIn="diagonal_back" />
 
 			<!-- ellipse: circle from the center and back into it, a wide one, a high one -->
-			<video xml:id="circle_out_video" src="../../videos/0004.webm" dur="4s" region="screen" fit="fill" transIn="circle_out" />
+			<video xml:id="circle_out_video" src="../../videos/0001.mp4" dur="4s" region="screen" fit="fill" transIn="circle_out" />
 			<img xml:id="circle_in_img" src="../../images/0015.jpg" dur="3s" region="screen" fit="fill" transIn="circle_in" />
 			<text xml:id="ellipse_wide_web" src="https://example.com" dur="4s" region="screen" transIn="ellipse_wide" />
 			<img xml:id="ellipse_high_img" src="../../images/0016.jpg" dur="3s" region="screen" fit="fill" transIn="ellipse_high" />
