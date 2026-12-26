@@ -51,7 +51,9 @@ if [[ -n $hub ]]; then
         cp "$output/$file" "$target/"
     done
     # the hub takes the index of the URL only from its own origin (player.js, #indexFromUrl)
-    sed -i 's#<meta charset="utf-8">#&\n    <meta name="garlic-index-origin" content="same">#' "$target/index.html"
+      # not sed -i and \n: sed of macOS knows them differently than the one of Linux
+    sed 's#<meta charset="utf-8">#&\
+    <meta name="garlic-index-origin" content="same">#' "$output/index.html" > "$target/index.html"
     grep -q 'name="garlic-index-origin" content="same"' "$target/index.html" || { echo "index.html of the hub is not marked" >&2; exit 1; }
     echo "copied to: $target"
 fi
