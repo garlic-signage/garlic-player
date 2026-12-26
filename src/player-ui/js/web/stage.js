@@ -32,11 +32,17 @@ const TOWARDS = { leftToRight: 'right', rightToLeft: 'left', topToBottom: 'botto
 
 const isBar = (wipe) => wipe in WIPED;
 
-/// Of an irisWipe: the directions from the center, each gives the way of the points on its side
-const IRIS = {
-    rectangle: ['right', 'left', 'top', 'bottom'],
-    diamond: ['top left', 'top right', 'bottom right', 'bottom left'],
+/// Wipes from the center to the sides: the directions, each gives the way of the points on its side
+const FROM_CENTER = {
+    'irisWipe rectangle': ['right', 'left', 'top', 'bottom'],
+    'irisWipe diamond': ['top left', 'top right', 'bottom right', 'bottom left'],
+    'barnDoorWipe vertical': ['right', 'left'],
+    'barnDoorWipe horizontal': ['top', 'bottom'],
+    'barnDoorWipe diagonalBottomLeft': ['top left', 'bottom right'],
+    'barnDoorWipe diagonalTopLeft': ['top right', 'bottom left'],
 };
+const DIAGONAL = { topLeft: 'bottom right', topRight: 'bottom left' };
+const ELLIPSE = { circle: 1, horizontal: 2, vertical: 0.5 }; // width as multiple of the height
 const CLOCK = { clockwiseTwelve: 0, clockwiseThree: 90, clockwiseSix: 180, clockwiseNine: 270 };
 
 /// snakeWipe: the squares in the order the snake takes them, [column, row]; snakePath() of the core
@@ -62,11 +68,11 @@ function snakePath(subtype, columns, rows) {
     return path;
 }
 
-/// irisWipe, clockWipe, snakeWipe: returns (share) => the style of the mask when that share of the way is done. The core
+/// Every wipe but barWipe: returns (share) => the style of the mask when that share of the way is done. The core
 /// has a picture for them (wipeMap()), but a web page can only be masked with CSS here.
 function maskOf(element, wipe, edge, out) {
-    const [subtype, reverse] = wipe.split(' ');
-    if (subtype in CLOCK || subtype in IRIS)
+    const [type, subtype, reverse] = wipe.split(' ');
+    if (type !== 'snakeWipe')
         edge = Math.max(edge, 0.01); // never quite hard: smooth slanted edges
     const black = (opacity) => `rgba(0, 0, 0, ${Math.round(opacity * 1000) / 1000})`;
     /// opacity of a point that changes at time (0 to 1)
@@ -84,18 +90,29 @@ function maskOf(element, wipe, edge, out) {
             .map((way) => `${black(opacity(time(way), share))} ${place(way)}`).join(', ');
     };
 
-    if (subtype in CLOCK)
+    if (type === 'diagonalWipe')
+        return (share) => ({ image: `linear-gradient(to ${DIAGONAL[subtype]}, ${stops(share, 0, (way) => `${way * 100}%`)})` });
+
+    if (type === 'ellipseWipe') {
+        // reaches the corners at the end
+        const height = Math.hypot(element.clientWidth / 2 / ELLIPSE[subtype], element.clientHeight / 2);
+        const size = `${height * ELLIPSE[subtype]}px ${height}px`;
+        return (share) => ({ image: `radial-gradient(${size} at center, ${stops(share, 0, (way) => `${way * 100}%`)})` });
+    }
+
+    if (type === 'clockWipe')
         return (share) => ({ image: `conic-gradient(from ${CLOCK[subtype]}deg, ${stops(share, 0, (way) => `${way * 360}deg`)})` });
 
-    if (subtype in IRIS) {
+    const sides = FROM_CENTER[`${type} ${subtype}`];
+    if (sides) {
         // the old one is left outside of the shape: all sides together, the inside: what all sides have in common
         const inside = out === (reverse !== undefined);
-        const composite = ['source-in', 'source-in', 'source-in', 'source-over'].join(', ');
+        const composite = sides.map((_, i) => (i < sides.length - 1 ? 'source-in' : 'source-over')).join(', ');
         return (share) => {
             // the way begins in the center, the half of the gradient before it belongs to the other side
             const line = stops(share, 0, (way) => `${50 + way * 50}%`);
             return {
-                image: IRIS[subtype].map((side) => `linear-gradient(to ${side}, ${black(inside ? 1 : 0)} 50%, ${line})`).join(', '),
+                image: sides.map((side) => `linear-gradient(to ${side}, ${black(inside ? 1 : 0)} 50%, ${line})`).join(', '),
                 composite: inside ? composite : 'source-over',
             };
         };

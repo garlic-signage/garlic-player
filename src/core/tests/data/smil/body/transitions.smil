@@ -29,6 +29,17 @@
 		<transition xml:id="snake_top_right" type="snakeWipe" subtype="topRightDiagonal" borderWidth="200" borderColor="blend" dur="600ms" />
 		<transition xml:id="snake_bottom_right" type="snakeWipe" subtype="bottomRightDiagonal" borderWidth="200" borderColor="blend" dur="600ms" />
 		<transition xml:id="snake_bottom_left_back" type="snakeWipe" subtype="bottomLeftDiagonal" direction="reverse" borderWidth="200" borderColor="blend" dur="600ms" />
+		<transition xml:id="barn_vertical" type="barnDoorWipe" subtype="vertical" borderWidth="200" borderColor="blend" dur="600ms" />
+		<transition xml:id="barn_horizontal" type="barnDoorWipe" subtype="horizontal" direction="reverse" borderWidth="200" borderColor="blend" dur="600ms" />
+		<transition xml:id="barn_bottom_left" type="barnDoorWipe" subtype="diagonalBottomLeft" borderWidth="200" borderColor="blend" dur="600ms" />
+		<transition xml:id="barn_top_left" type="barnDoorWipe" subtype="diagonalTopLeft" borderWidth="200" borderColor="blend" dur="600ms" />
+		<transition xml:id="diagonal_left" type="diagonalWipe" subtype="topLeft" borderWidth="200" borderColor="blend" dur="600ms" />
+		<transition xml:id="diagonal_right" type="diagonalWipe" subtype="topRight" borderWidth="200" borderColor="blend" dur="600ms" />
+		<transition xml:id="diagonal_back" type="diagonalWipe" subtype="topLeft" direction="reverse" borderWidth="200" borderColor="blend" dur="600ms" />
+		<transition xml:id="circle_out" type="ellipseWipe" subtype="circle" borderWidth="200" borderColor="blend" dur="600ms" />
+		<transition xml:id="circle_in" type="ellipseWipe" subtype="circle" direction="reverse" borderWidth="200" borderColor="blend" dur="600ms" />
+		<transition xml:id="ellipse_wide" type="ellipseWipe" subtype="horizontal" borderWidth="200" borderColor="blend" dur="600ms" />
+		<transition xml:id="ellipse_high" type="ellipseWipe" subtype="vertical" borderWidth="200" borderColor="blend" dur="600ms" />
 	</head>
 	<body>
 		<seq repeatCount="indefinite" fillDefault="transition">
@@ -69,6 +80,23 @@
 			<img xml:id="snake_top_right_img" src="../../images/0010.jpg" dur="3s" region="screen" fit="fill" transIn="snake_top_right" />
 			<img xml:id="snake_bottom_right_img" src="../../images/0011.jpg" dur="3s" region="screen" fit="fill" transIn="snake_bottom_right" />
 			<video xml:id="snake_bottom_left_video" src="../../videos/0001.mp4" dur="4s" region="screen" fit="fill" transIn="snake_bottom_left_back" />
+
+			<!-- barn door: to the sides, together from top and bottom, open along both diagonals -->
+			<img xml:id="barn_vertical_img" src="../../images/0012.jpg" dur="3s" region="screen" fit="fill" transIn="barn_vertical" />
+			<video xml:id="barn_horizontal_video" src="../../videos/0004.webm" dur="4s" region="screen" fit="fill" transIn="barn_horizontal" />
+			<text xml:id="barn_bottom_left_web" src="https://example.com" dur="4s" region="screen" transIn="barn_bottom_left" />
+			<img xml:id="barn_top_left_img" src="../../images/0013.jpg" dur="3s" region="screen" fit="fill" transIn="barn_top_left" />
+
+			<!-- diagonal: from the top left, the top right, the bottom right -->
+			<video xml:id="diagonal_left_video" src="../../videos/0001.mp4" dur="4s" region="screen" fit="fill" transIn="diagonal_left" />
+			<text xml:id="diagonal_right_web" src="https://example.com" dur="4s" region="screen" transIn="diagonal_right" />
+			<img xml:id="diagonal_back_img" src="../../images/0014.jpg" dur="3s" region="screen" fit="fill" transIn="diagonal_back" />
+
+			<!-- ellipse: circle from the center and back into it, a wide one, a high one -->
+			<video xml:id="circle_out_video" src="../../videos/0004.webm" dur="4s" region="screen" fit="fill" transIn="circle_out" />
+			<img xml:id="circle_in_img" src="../../images/0015.jpg" dur="3s" region="screen" fit="fill" transIn="circle_in" />
+			<text xml:id="ellipse_wide_web" src="https://example.com" dur="4s" region="screen" transIn="ellipse_wide" />
+			<img xml:id="ellipse_high_img" src="../../images/0016.jpg" dur="3s" region="screen" fit="fill" transIn="ellipse_high" />
 
 			<!-- only transOut: left over this image, then down to the blue background -->
 			<img xml:id="out_img" src="../../images/0005.jpg" dur="4s" region="screen" fit="fill" fill="remove" transOut="wipe_down" />

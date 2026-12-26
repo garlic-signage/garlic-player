@@ -313,6 +313,9 @@ the first existing id as crossfade (SMIL: no transition).
 | `type="fade"`, `subtype="fadeToColor"` or `"fadeFromColor"`, `fadeColor` (black if missing) | through a color: `transIn` out of it, `transOut` into it (`trans_in_color`, `trans_out_color`) |
 | `type="barWipe"`, `subtype="leftToRight"` (default) or `"topToBottom"`, `direction="reverse"` for the other way | wipe: a straight edge goes over the region (`trans_in_wipe`, `trans_out_wipe`: `leftToRight`, `rightToLeft`, `topToBottom`, `bottomToTop`) |
 | `type="irisWipe"`, `subtype="rectangle"` (default) or `"diamond"` | the new medium grows out of the center; reverse: the old one shrinks into it |
+| `type="ellipseWipe"`, `subtype="circle"` (default), `"horizontal"` (twice as wide as high) or `"vertical"` (twice as high as wide) | the same with an ellipse |
+| `type="barnDoorWipe"`, `subtype="vertical"` (default), `"horizontal"`, `"diagonalBottomLeft"` or `"diagonalTopLeft"` | the old medium opens from the middle line to both sides; the diagonals: from the line that begins in that corner; reverse: it closes from the sides |
+| `type="diagonalWipe"`, `subtype="topLeft"` (default) or `"topRight"` | a slanted edge goes from that corner to the opposite one |
 | `type="clockWipe"`, `subtype="clockwiseTwelve"` (default), `"clockwiseThree"`, `"clockwiseSix"`, `"clockwiseNine"` | like the hand of a clock from that hour; reverse: counterclockwise |
 | `type="snakeWipe"`, `subtype="topLeftHorizontal"` (default), `"topLeftVertical"`, `"topLeftDiagonal"`, `"topRightDiagonal"`, `"bottomRightDiagonal"`, `"bottomLeftDiagonal"` | square after square, 8 on the short side of the region; reverse: the same way from its end |
 | any other `type`                                | crossfade                                                    |
@@ -338,8 +341,9 @@ The players fade or wipe, always with the still image of the ended medium, so on
   blends into the new one (`trans_in_border`, `trans_out_border`; `wipeEdge()` as share of the region for the players).
   Without them it is hard, the default of SMIL; a border in a color is not supported. With `snakeWipe` several squares
   blend at a time.
-- `irisWipe`, `clockWipe` and `snakeWipe` have the subtype in `trans_in_wipe`, with ` reverse` behind it for
-  `direction="reverse"`. `wipeMap()` (`wipe.hpp`) makes a small picture of them that says for each point when it changes;
+- All wipes but `barWipe` have type and subtype in `trans_in_wipe`, and `reverse` for `direction="reverse"`:
+  `irisWipe diamond reverse`. `wipeMap()` (`wipe.hpp`) makes a small picture of them that says for each point when it
+  changes;
   the SDL and the Android player scale it over the still image. The browser draws them as CSS masks, because a web page
   gives no picture there.
 

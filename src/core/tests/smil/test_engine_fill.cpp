@@ -330,7 +330,7 @@ TEST_CASE("barWipe: where the edge goes; an unknown subtype is the default one")
     CHECK(media(2).trans_out_wipe.empty());
 }
 
-TEST_CASE("irisWipe, clockWipe, snakeWipe: subtype, its default and reverse")
+TEST_CASE("the other wipes: type, subtype, its default and reverse")
 {
     auto wipe = [](const std::string &attributes)
     {
@@ -339,13 +339,18 @@ TEST_CASE("irisWipe, clockWipe, snakeWipe: subtype, its default and reverse")
         REQUIRE(document.has_value());
         return std::get<Media>(document->body.children.at(0)).trans_in_wipe;
     };
-    CHECK(wipe(R"(type="irisWipe")") == "rectangle");
-    CHECK(wipe(R"(type="irisWipe" subtype="diamond" direction="reverse")") == "diamond reverse");
-    CHECK(wipe(R"(type="irisWipe" subtype="clockwiseSix")") == "rectangle"); // of another type
-    CHECK(wipe(R"(type="clockWipe")") == "clockwiseTwelve");
-    CHECK(wipe(R"(type="clockWipe" subtype="clockwiseNine")") == "clockwiseNine");
-    CHECK(wipe(R"(type="snakeWipe" direction="reverse")") == "topLeftHorizontal reverse");
-    CHECK(wipe(R"(type="snakeWipe" subtype="bottomLeftDiagonal")") == "bottomLeftDiagonal");
+    CHECK(wipe(R"(type="irisWipe")") == "irisWipe rectangle");
+    CHECK(wipe(R"(type="irisWipe" subtype="diamond" direction="reverse")") == "irisWipe diamond reverse");
+    CHECK(wipe(R"(type="irisWipe" subtype="clockwiseSix")") == "irisWipe rectangle"); // of another type
+    CHECK(wipe(R"(type="barnDoorWipe")") == "barnDoorWipe vertical");
+    CHECK(wipe(R"(type="barnDoorWipe" subtype="diagonalTopLeft")") == "barnDoorWipe diagonalTopLeft");
+    CHECK(wipe(R"(type="ellipseWipe" direction="reverse")") == "ellipseWipe circle reverse");
+    CHECK(wipe(R"(type="ellipseWipe" subtype="horizontal")") == "ellipseWipe horizontal");
+    CHECK(wipe(R"(type="diagonalWipe" subtype="topRight")") == "diagonalWipe topRight");
+    CHECK(wipe(R"(type="clockWipe")") == "clockWipe clockwiseTwelve");
+    CHECK(wipe(R"(type="clockWipe" subtype="clockwiseNine")") == "clockWipe clockwiseNine");
+    CHECK(wipe(R"(type="snakeWipe" direction="reverse")") == "snakeWipe topLeftHorizontal reverse");
+    CHECK(wipe(R"(type="snakeWipe" subtype="bottomLeftDiagonal")") == "snakeWipe bottomLeftDiagonal");
 }
 
 TEST_CASE("transIn as list: the first transition the players know")

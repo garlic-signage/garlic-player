@@ -40,40 +40,81 @@ namespace
 
 TEST_CASE("irisWipe: from the center to the sides, reverse from the sides to the center")
 {
-    auto rectangle = wipeMap("rectangle", wide);
+    auto rectangle = wipeMap("irisWipe rectangle", wide);
     CHECK(rectangle.width == 320);
     CHECK(rectangle.height == 180);
     CHECK(at(rectangle, 0.5, 0.5) < 0.02);
     CHECK(at(rectangle, 0.75, 0.5) == doctest::Approx(0.5).epsilon(0.02));
     CHECK(at(rectangle, 0.75, 0.75) == doctest::Approx(0.5).epsilon(0.02));
     CHECK(at(rectangle, 0, 0) > 0.98);
-    auto diamond = wipeMap("diamond", wide);
+    auto diamond = wipeMap("irisWipe diamond", wide);
     CHECK(at(diamond, 0.75, 0.75) == doctest::Approx(0.5).epsilon(0.02));
     CHECK(at(diamond, 0.5, 0) == doctest::Approx(0.5).epsilon(0.02));
     CHECK(at(diamond, 1, 1) > 0.98);
-    CHECK(at(wipeMap("diamond reverse", wide), 1, 1) < 0.02);
-    CHECK(at(wipeMap("rectangle reverse", wide), 0.5, 0.5) > 0.98);
+    CHECK(at(wipeMap("irisWipe diamond reverse", wide), 1, 1) < 0.02);
+    CHECK(at(wipeMap("irisWipe rectangle reverse", wide), 0.5, 0.5) > 0.98);
+}
+
+TEST_CASE("ellipseWipe: a circle or an ellipse until it has reached the corners")
+{
+    auto circle = wipeMap("ellipseWipe circle", wide);
+    CHECK(at(circle, 0.5, 0.5) < 0.02);
+    CHECK(at(circle, 1, 1) > 0.98);
+    CHECK(at(circle, 0.5 + 0.3 / wide, 0.5) == doctest::Approx(at(circle, 0.5, 0.8)).epsilon(0.02)); // really round
+    auto horizontal = wipeMap("ellipseWipe horizontal", wide), vertical = wipeMap("ellipseWipe vertical", wide);
+    CHECK(at(horizontal, 0.5 + 0.4 / wide, 0.5) == doctest::Approx(at(horizontal, 0.5, 0.7)).epsilon(0.02));
+    CHECK(at(vertical, 0.5 + 0.2 / wide, 0.5) == doctest::Approx(at(vertical, 0.5, 0.9)).epsilon(0.02));
+    CHECK(at(wipeMap("ellipseWipe circle reverse", wide), 1, 1) < 0.02);
+}
+
+TEST_CASE("barnDoorWipe: from the middle line to both sides")
+{
+    auto vertical = wipeMap("barnDoorWipe vertical", wide), horizontal = wipeMap("barnDoorWipe horizontal", wide);
+    CHECK(at(vertical, 0.5, 0) < 0.02);
+    CHECK(at(vertical, 0.25, 0.9) == doctest::Approx(0.5).epsilon(0.02));
+    CHECK(at(vertical, 0.75, 0.1) == doctest::Approx(0.5).epsilon(0.02));
+    CHECK(at(horizontal, 0, 0.5) < 0.02);
+    CHECK(at(horizontal, 0.9, 0.25) == doctest::Approx(0.5).epsilon(0.02));
+    auto bottom_left = wipeMap("barnDoorWipe diagonalBottomLeft", wide), top_left = wipeMap("barnDoorWipe diagonalTopLeft", wide);
+    CHECK(at(bottom_left, 0, 1) < 0.02);
+    CHECK(at(bottom_left, 1, 0) < 0.02);
+    CHECK(at(bottom_left, 0, 0) > 0.98);
+    CHECK(at(top_left, 0, 0) < 0.02);
+    CHECK(at(top_left, 1, 1) < 0.02);
+    CHECK(at(top_left, 1, 0) > 0.98);
+    CHECK(at(wipeMap("barnDoorWipe vertical reverse", wide), 0.5, 0.5) > 0.98);
+}
+
+TEST_CASE("diagonalWipe: from a corner to the opposite one")
+{
+    auto left = wipeMap("diagonalWipe topLeft", wide), right = wipeMap("diagonalWipe topRight", wide);
+    CHECK(at(left, 0, 0) < 0.02);
+    CHECK(at(left, 1, 1) > 0.98);
+    CHECK(at(left, 0, 1) == doctest::Approx(0.5).epsilon(0.02));
+    CHECK(at(right, 1, 0) < 0.02);
+    CHECK(at(right, 0, 1) > 0.98);
+    CHECK(at(wipeMap("diagonalWipe topLeft reverse", wide), 1, 1) < 0.02);
 }
 
 TEST_CASE("clockWipe: like the hand of a clock, also in a region that is no square")
 {
-    auto twelve = wipeMap("clockwiseTwelve", wide);
+    auto twelve = wipeMap("clockWipe clockwiseTwelve", wide);
     CHECK(at(twelve, 0.51, 0.1) < 0.02);
     CHECK(at(twelve, 0.9, 0.5) == doctest::Approx(0.25).epsilon(0.02));
     CHECK(at(twelve, 0.5, 0.9) == doctest::Approx(0.5).epsilon(0.02));
     CHECK(at(twelve, 0.1, 0.5) == doctest::Approx(0.75).epsilon(0.02));
     CHECK(at(twelve, 0.5 + 0.2 / wide, 0.3) == doctest::Approx(0.125).epsilon(0.03)); // half past one: 45 degrees
-    CHECK(at(wipeMap("clockwiseThree", wide), 0.5, 0.9) == doctest::Approx(0.25).epsilon(0.02));
-    CHECK(at(wipeMap("clockwiseSix", wide), 0.1, 0.5) == doctest::Approx(0.25).epsilon(0.02));
-    CHECK(at(wipeMap("clockwiseNine", wide), 0.5, 0.1) == doctest::Approx(0.25).epsilon(0.03));
-    CHECK(at(wipeMap("clockwiseTwelve reverse", wide), 0.1, 0.5) == doctest::Approx(0.25).epsilon(0.02));
+    CHECK(at(wipeMap("clockWipe clockwiseThree", wide), 0.5, 0.9) == doctest::Approx(0.25).epsilon(0.02));
+    CHECK(at(wipeMap("clockWipe clockwiseSix", wide), 0.1, 0.5) == doctest::Approx(0.25).epsilon(0.02));
+    CHECK(at(wipeMap("clockWipe clockwiseNine", wide), 0.5, 0.1) == doctest::Approx(0.25).epsilon(0.03));
+    CHECK(at(wipeMap("clockWipe clockwiseTwelve reverse", wide), 0.1, 0.5) == doctest::Approx(0.25).epsilon(0.02));
 }
 
 TEST_CASE("snakeWipe: square after square, each one next to the one before")
 {
     std::map<std::string, std::pair<double, double>> first = { // the corner where it starts
-        {"topLeftHorizontal", {0, 0}},    {"topLeftVertical", {0, 0}},      {"topLeftDiagonal", {0, 0}},
-        {"topRightDiagonal", {1, 0}},     {"bottomRightDiagonal", {1, 1}},  {"bottomLeftDiagonal", {0, 1}},
+        {"snakeWipe topLeftHorizontal", {0, 0}},    {"snakeWipe topLeftVertical", {0, 0}},      {"snakeWipe topLeftDiagonal", {0, 0}},
+        {"snakeWipe topRightDiagonal", {1, 0}},     {"snakeWipe bottomRightDiagonal", {1, 1}},  {"snakeWipe bottomLeftDiagonal", {0, 1}},
     };
     for (const auto &[wipe, corner] : first)
         for (double aspect : {wide, 1.0, 0.5, 40.0})
@@ -96,7 +137,7 @@ TEST_CASE("snakeWipe: square after square, each one next to the one before")
             CHECK(joined);
             CHECK(times.size() == static_cast<std::size_t>(map.width / square) * (map.height / square));
         }
-    auto down = wipeMap("topLeftVertical", wide), across = wipeMap("topLeftHorizontal", wide);
+    auto down = wipeMap("snakeWipe topLeftVertical", wide), across = wipeMap("snakeWipe topLeftHorizontal", wide);
     CHECK(at(down, 0, 1) < at(down, 1, 0));
     CHECK(at(across, 1, 0) < at(across, 0, 1));
 }
@@ -121,10 +162,16 @@ TEST_CASE("wipeEdge: pixels of the root layout as share of the way")
     root.height = 800;
     Region whole;
     CHECK(wipeEdge(100, "topToBottom", whole, root) == doctest::Approx(0.125));
-    CHECK(wipeEdge(100, "rectangle", whole, root) == doctest::Approx(0.25));
-    CHECK(wipeEdge(0, "diamond reverse", whole, root) == doctest::Approx(0.01));
-    CHECK(wipeEdge(100, "clockwiseSix", whole, root) == doctest::Approx(0.0796).epsilon(0.01));
-    CHECK(wipeEdge(100, "topLeftDiagonal", whole, root) == doctest::Approx(1.0 / 128)); // one square of 16 x 8
-    CHECK(wipeEdge(0, "topLeftDiagonal", whole, root) == 0);
+    CHECK(wipeEdge(100, "irisWipe rectangle", whole, root) == doctest::Approx(0.25));
+    CHECK(wipeEdge(0, "irisWipe diamond reverse", whole, root) == doctest::Approx(0.01));
+    CHECK(wipeEdge(100, "clockWipe clockwiseSix", whole, root) == doctest::Approx(0.0796).epsilon(0.01));
+    CHECK(wipeEdge(100, "snakeWipe topLeftDiagonal", whole, root) == doctest::Approx(1.0 / 128)); // one square of 16 x 8
+    CHECK(wipeEdge(0, "snakeWipe topLeftDiagonal", whole, root) == 0);
+    CHECK(wipeEdge(100, "barnDoorWipe vertical", whole, root) == doctest::Approx(0.125));
+    CHECK(wipeEdge(100, "barnDoorWipe horizontal", whole, root) == doctest::Approx(0.25));
+    CHECK(wipeEdge(100, "diagonalWipe topLeft", whole, root) * 2 ==
+          doctest::Approx(wipeEdge(100, "barnDoorWipe diagonalTopLeft", whole, root)));
+    CHECK(wipeEdge(100, "ellipseWipe circle", whole, root) == doctest::Approx(0.1118).epsilon(0.01));
+    CHECK(wipeEdge(100, "ellipseWipe horizontal", whole, root) == doctest::Approx(0.1768).epsilon(0.01));
     CHECK(wipeEdge(100, "", whole, root) == 0);
 }

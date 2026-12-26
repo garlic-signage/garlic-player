@@ -76,19 +76,54 @@ namespace garlic::core::smil
             return path;
         }
 
-        /// irisWipe and clockWipe: x and y from the center, -0.5 to 0.5
-        double timeAt(std::string_view subtype, double x, double y, double aspect)
+        /// The width of an ellipseWipe as multiple of its height
+        double ellipseRatio(std::string_view subtype)
         {
-            if (subtype == "rectangle")
-                return 2 * std::max(std::abs(x), std::abs(y));
-            if (subtype == "diamond")
-                return std::abs(x) + std::abs(y);
+            return subtype == "horizontal" ? 2 : subtype == "vertical" ? 0.5 : 1;
+        }
+
+        /// All but snakeWipe: x and y from the center, -0.5 to 0.5, y down
+        double timeAt(std::string_view type, std::string_view subtype, double x, double y, double aspect)
+        {
+            if (type == "irisWipe")
+                return subtype == "diamond" ? std::abs(x) + std::abs(y) : 2 * std::max(std::abs(x), std::abs(y));
+            if (type == "barnDoorWipe") // the diagonals: named by the corner where the gap begins
+                return subtype == "vertical"     ? 2 * std::abs(x)
+                       : subtype == "horizontal" ? 2 * std::abs(y)
+                       : std::abs(subtype == "diagonalBottomLeft" ? x + y : x - y);
+            if (type == "diagonalWipe")
+                return ((subtype == "topRight" ? -x : x) + y + 1) / 2;
+            if (type == "ellipseWipe")
+            {
+                double across = aspect / ellipseRatio(subtype);
+                return std::hypot(x * across, y) / std::hypot(0.5 * across, 0.5);
+            }
             double start = subtype == "clockwiseThree" ? 0.25 : subtype == "clockwiseSix" ? 0.5 : subtype == "clockwiseNine" ? 0.75 : 0;
             double turn  = std::atan2(x * aspect, -y) / (2 * std::numbers::pi) - start; // clockwise from twelve
             return turn - std::floor(turn);
         }
 
-        constexpr std::string_view reverse_suffix = " reverse";
+        /// "irisWipe diamond reverse"
+        struct Name
+        {
+            std::string_view type;
+            std::string_view subtype;
+            bool             reverse = false;
+        };
+
+        Name split(std::string_view wipe)
+        {
+            constexpr std::string_view reverse_suffix = " reverse";
+
+            Name name;
+            name.reverse = wipe.ends_with(reverse_suffix);
+            if (name.reverse)
+                wipe.remove_suffix(reverse_suffix.size());
+            auto space   = std::min(wipe.find(' '), wipe.size());
+            name.type    = wipe.substr(0, space);
+            name.subtype = wipe.substr(std::min(space + 1, wipe.size()));
+            return name;
+        }
     }
 
     bool isBarWipe(std::string_view wipe)
@@ -100,9 +135,7 @@ namespace garlic::core::smil
     {
         constexpr int size = 320; // of the long side
 
-        bool reverse = wipe.ends_with(reverse_suffix);
-        if (reverse)
-            wipe.remove_suffix(reverse_suffix.size());
+        auto [type, subtype, reverse] = split(wipe);
         aspect = std::clamp(aspect, 0.01, 100.0);
 
         WipeMap map;
@@ -114,11 +147,11 @@ namespace garlic::core::smil
                     map.time.push_back(static_cast<std::uint16_t>(std::lround(std::clamp(time(column, row), 0.0, 1.0) * 65535)));
         };
 
-        if (wipe.starts_with("topLeft") || wipe.ends_with("Diagonal"))
+        if (type == "snakeWipe")
         {
             Grid                grid  = snakeGrid(aspect);
             int                 scale = std::max(size / std::max(grid.columns, grid.rows), 4);
-            auto                path  = snakePath(wipe, grid);
+            auto                path  = snakePath(subtype, grid);
             std::vector<double> order(path.size());
             for (std::size_t i = 0; i < path.size(); ++i)
                 order[path[i].second * grid.columns + path[i].first] =
@@ -134,7 +167,7 @@ namespace garlic::core::smil
         fill(
             [&](int column, int row)
             {
-                double time = timeAt(wipe, (column + 0.5) / map.width - 0.5, (row + 0.5) / map.height - 0.5, aspect);
+                double time = timeAt(type, subtype, (column + 0.5) / map.width - 0.5, (row + 0.5) / map.height - 0.5, aspect);
                 return reverse ? 1 - time : time;
             });
         return map;
@@ -149,12 +182,26 @@ namespace garlic::core::smil
         if (isBarWipe(wipe))
             return border / (wipe == "leftToRight" || wipe == "rightToLeft" ? width : height);
 
+        auto [type, subtype, reverse] = split(wipe);
         double side = std::min(width, height);
-        if (wipe.starts_with("clockwise")) // on a circle of half the height
-            return std::max(border / (side / 2 * std::numbers::pi), 0.01);
-        if (wipe.starts_with("rectangle") || wipe.starts_with("diamond")) // from the center to the nearer side
-            return std::max(border / (side / 2), 0.01); // never quite hard: smooth slanted edges
-        Grid grid = snakeGrid(width / height);
-        return border / (side / short_side) / (grid.columns * grid.rows); // squares that change at a time
+        if (type == "snakeWipe") // squares that change at a time
+        {
+            Grid grid = snakeGrid(width / height);
+            return border / (side / short_side) / (grid.columns * grid.rows);
+        }
+        double corner = width * height / std::hypot(width, height); // from the diagonal to a corner beside it
+        double way    = side / 2;                                   // pixels from time 0 to 1; irisWipe: to the nearer side
+        if (type == "clockWipe")
+            way = side / 2 * std::numbers::pi; // on a circle of half the height
+        else if (type == "diagonalWipe")
+            way = 2 * corner;
+        else if (type == "barnDoorWipe")
+            way = subtype == "vertical" ? width / 2 : subtype == "horizontal" ? height / 2 : corner;
+        else if (type == "ellipseWipe") // where the ellipse is narrow
+        {
+            double ratio = ellipseRatio(subtype);
+            way          = std::hypot(width / 2 / ratio, height / 2) * std::min(ratio, 1.0);
+        }
+        return std::max(border / way, 0.01); // never quite hard: smooth slanted edges
     }
 }

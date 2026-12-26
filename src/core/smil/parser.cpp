@@ -745,7 +745,10 @@ namespace garlic::core::smil
                 // the wipes the players know: type → subtypes, the first one is the default
                 inline static const std::map<std::string, std::vector<std::string>, std::less<>> wipes = {
                     {"barWipe", {"leftToRight", "topToBottom"}},
+                    {"barnDoorWipe", {"vertical", "horizontal", "diagonalBottomLeft", "diagonalTopLeft"}},
+                    {"diagonalWipe", {"topLeft", "topRight"}},
                     {"irisWipe", {"rectangle", "diamond"}},
+                    {"ellipseWipe", {"circle", "horizontal", "vertical"}},
                     {"clockWipe", {"clockwiseTwelve", "clockwiseThree", "clockwiseSix", "clockwiseNine"}},
                     {"snakeWipe",
                      {"topLeftHorizontal", "topLeftVertical", "topLeftDiagonal", "topRightDiagonal",
@@ -826,8 +829,8 @@ namespace garlic::core::smil
                         transition.wipe          = transition.known_subtype ? *known : subtypes.front();
                         if (reverse && type == "barWipe")
                             transition.wipe = transition.wipe == "topToBottom" ? "bottomToTop" : "rightToLeft";
-                        else if (reverse)
-                            transition.wipe += " reverse";
+                        else if (type != "barWipe")
+                            transition.wipe = *type + " " + transition.wipe + (reverse ? " reverse" : "");
                         if (attribute(node, "borderColor") == "blend")
                             transition.border = std::max(toInt(attribute(node, "borderWidth").value_or("0")), 0);
                     }

@@ -41,7 +41,7 @@ namespace garlic::core::smil
         std::vector<std::uint16_t> time; // rows from the top
     };
 
-    /// irisWipe, clockWipe, snakeWipe; aspect: width / height of the region.
+    /// Every wipe but barWipe; aspect: width / height of the region.
     WipeMap wipeMap(std::string_view wipe, double aspect);
 
     /// How much of the new medium a point of the map shows, 0 to 1. edge: the share of the way that a point needs.
