@@ -325,7 +325,14 @@ namespace garlic::core::httpd
         if (daemon == nullptr)
             return 0;
 
-        const MHD_DaemonInfo *info = MHD_get_daemon_info(daemon, MHD_DAEMON_INFO_BIND_PORT);
-        return info != nullptr ? info->port : 0;
+        // asked from the socket: on macOS MHD_DAEMON_INFO_BIND_PORT stays 0 when the system chose the port
+        const MHD_DaemonInfo *info = MHD_get_daemon_info(daemon, MHD_DAEMON_INFO_LISTEN_FD);
+        if (info == nullptr)
+            return 0;
+        sockaddr_in address{};
+        socklen_t   length = sizeof(address);
+        if (getsockname(info->listen_fd, reinterpret_cast<sockaddr *>(&address), &length) != 0)
+            return 0;
+        return ntohs(address.sin_port);
     }
 }

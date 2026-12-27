@@ -1239,7 +1239,8 @@ TEST_CASE("the HTTP server: a port that is in use is written to debug.log, a new
     httpd::Router        router;
     httpd::MhdServer     blocker(router, probe.fs);
     httpd::HttpdSettings blocking;
-    blocking.port = first;
+    blocking.port         = first;
+    blocking.bind_address = "127.0.0.1"; // like the player: macOS lets 0.0.0.0 and 127.0.0.1 share a port
     REQUIRE(blocker.start(blocking).has_value());
 
     Fixture f("[httpd]\nenabled=true\nhost=127.0.0.1\nport=" + std::to_string(first) + "\n");
