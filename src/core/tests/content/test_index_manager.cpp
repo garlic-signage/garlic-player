@@ -163,6 +163,32 @@ TEST_CASE("refresh: at least 60 s, an update is handed on, not modified is not")
     CHECK(f.fs.content("cache/index.smil")->find("v2") != std::string::npos);
 }
 
+TEST_CASE("refresh: repeated after every check, also not modified, failed or broken")
+{
+    const std::string url = "http://hub/player/index.smil?id=1";
+    Fixture           f;
+    f.serve(url, indexText("v1", 900), "application/smil+xml", "v1");
+    f.index.start();
+    f.runUntilIdle();
+
+    auto planned = [&f] { return f.index.nextDeadline().value() - f.clock.monotonic(); };
+    f.wait(900s); // not modified
+    CHECK(planned() == 900s);
+    f.wait(900s); // and once more
+    CHECK(planned() == 900s);
+
+    f.serve(url, "<smil><head>", "application/smil+xml", "v2");
+    f.wait(900s); // broken
+    CHECK(planned() == 900s);
+
+    downloader::tests::FakeHttpTransport::Response offline;
+    offline.error = downloader::TransportError{downloader::TransportErrorCode::ConnectionFailed, "offline"};
+    f.transport.respond(downloader::HttpMethod::Head, url, offline);
+    f.wait(900s); // failed
+    CHECK(planned() == 900s);
+    CHECK(f.titles == std::vector<std::string>{"v1"});
+}
+
 TEST_CASE("a broken update is deleted, the current index plays on")
 {
     Fixture f;

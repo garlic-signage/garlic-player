@@ -108,7 +108,7 @@ namespace garlic::core::content
                 if (!document)
                 {
                     (void)fs.remove(ready);
-                    checkIn(has_index ? min_refresh : retry);
+                    planNextCheck();
                     return;
                 }
                 if (auto renamed = fs.rename(ready, result.local_path); !renamed)
@@ -136,7 +136,7 @@ namespace garlic::core::content
         if (result.status == DownloadStatus::Failed)
             logger.warning("ContentManager", "index download failed: " + result.error);
         if (!next_check)
-            checkIn(has_index ? min_refresh : retry);
+            planNextCheck();
     }
 
     // ------------------------------------------------------------------ helpers
@@ -169,7 +169,6 @@ namespace garlic::core::content
         logger.event(logger::Severity::Informational, "ContentManager", "SMIL_LOADED", metadata(path));
         if (!temporary)
             config.setLastPlayedIndexPath(path);
-        has_index     = true;
         source_loaded = true;
 
         // relative src are resolved against where the index comes from (garlic-lib: getIndexPath)
@@ -178,11 +177,20 @@ namespace garlic::core::content
         auto        slash  = source.rfind('/');
         std::string base   = slash == std::string::npos ? std::string() : source.substr(0, slash + 1);
 
-        std::chrono::seconds refresh = document.head.refresh;
+        refresh = document.head.refresh;
         on_index(std::move(document), std::move(base));
 
         next_check.reset();
-        if (refresh > std::chrono::seconds(0))
+        planNextCheck();
+    }
+
+    /// After every check, whatever its result: the refresh time of the playing index again (garlic-lib: a repeating
+    /// timer), 0 = never. Without an index of this source: retry.
+    void IndexManager::planNextCheck()
+    {
+        if (!source_loaded)
+            checkIn(retry);
+        else if (refresh > std::chrono::seconds(0))
             checkIn(std::max(refresh, min_refresh));
     }
 

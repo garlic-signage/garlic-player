@@ -83,12 +83,13 @@ namespace garlic::core::content
             std::string remote_url; // empty: local index
             std::string file_name = "index.smil"; // in the cache
             bool        temporary = false;
-            bool        has_index = false;
             bool        source_loaded = false; // an index of the current source (uri) has been handed on
+            std::chrono::seconds refresh{0}; // of the index handed on last
             std::optional<std::chrono::steady_clock::time_point> next_check;
 
             std::expected<smil::Document, std::string> read(const std::string &path);
             void accept(smil::Document document, const std::string &path);
+            void planNextCheck();
             void checkIn(std::chrono::seconds delay);
             logger::Metadata metadata(const std::string &path) const;
     };
