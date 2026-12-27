@@ -143,12 +143,14 @@ namespace player
             return instance;
         }
 
+#ifndef __APPLE__
         /// The folder of the program, where CMake puts libcef, the resources and the locales (not on macOS)
         std::string programDir()
         {
             const char *base = SDL_GetBasePath();
             return base != nullptr ? base : "";
         }
+#endif
 
         /// Windows: CEF takes the instance of the program, the command line it reads itself
         CefMainArgs mainArgs([[maybe_unused]] int argc, [[maybe_unused]] char *argv[])

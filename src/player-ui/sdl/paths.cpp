@@ -31,12 +31,14 @@ namespace player
             return value != nullptr ? value : "";
         }
 
+#if !defined(_WIN32) && !defined(__APPLE__)
         /// The variable, or home + fallback if it is not set
         std::string xdg(const char *name, const std::string &home, const char *fallback)
         {
             std::string value = variable(name);
             return value.empty() ? home + fallback : value;
         }
+#endif
     }
 
     Paths standardPaths()

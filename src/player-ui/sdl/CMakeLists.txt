@@ -273,7 +273,8 @@ if(_sdl_with_cef)
     # Windows: the wrapper with the DLL runtime (/MD) of the player and vcpkg; the default /MT of CEF does not link
     set(CEF_RUNTIME_LIBRARY_FLAG "/MD" CACHE STRING "" FORCE)
     # cef_variables.cmake empties the C++ flags of CMake for Ninja on Windows: kept, otherwise the player would be built
-    # without optimization (/O2)
+    # without optimization (/O2). macOS: it sets the deployment target of CEF (13.0), the core needs 13.3
+    set(_saved_deployment_target "${CMAKE_OSX_DEPLOYMENT_TARGET}")
     foreach(_flags CMAKE_CXX_FLAGS CMAKE_CXX_FLAGS_DEBUG CMAKE_CXX_FLAGS_RELEASE)
         set(_saved_${_flags} "${${_flags}}")
     endforeach()
@@ -281,6 +282,9 @@ if(_sdl_with_cef)
     foreach(_flags CMAKE_CXX_FLAGS CMAKE_CXX_FLAGS_DEBUG CMAKE_CXX_FLAGS_RELEASE)
         set(${_flags} "${_saved_${_flags}}")
     endforeach()
+    if(_saved_deployment_target)
+        set(CMAKE_OSX_DEPLOYMENT_TARGET "${_saved_deployment_target}")
+    endif()
 
     # the wrapper is a static library everywhere; CEF's add_library has no type and would follow BUILD_SHARED_LIBS
     set(_saved_build_shared_libs ${BUILD_SHARED_LIBS})
