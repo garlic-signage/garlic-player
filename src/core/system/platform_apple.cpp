@@ -57,7 +57,7 @@ namespace garlic::core::system::platform
             std::vector<pid_t> children(256);
             int count = proc_listchildpids(parent, children.data(), static_cast<int>(children.size() * sizeof(pid_t)));
             std::chrono::nanoseconds total{0};
-            for (int i = 0; i < count && i < static_cast<int>(children.size()); ++i)
+            for (std::size_t i = 0; i < children.size() && static_cast<int>(i) < count; ++i)
             {
                 rusage_info_v2 usage{};
                 if (proc_pid_rusage(children[i], RUSAGE_INFO_V2, reinterpret_cast<rusage_info_t *>(&usage)) == 0 &&

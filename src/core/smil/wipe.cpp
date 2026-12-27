@@ -141,7 +141,7 @@ namespace garlic::core::smil
         WipeMap map;
         auto    fill = [&](auto &&time)
         {
-            map.time.reserve(static_cast<std::size_t>(map.width) * map.height);
+            map.time.reserve(static_cast<std::size_t>(map.width) * static_cast<std::size_t>(map.height));
             for (int row = 0; row < map.height; ++row)
                 for (int column = 0; column < map.width; ++column)
                     map.time.push_back(static_cast<std::uint16_t>(std::lround(std::clamp(time(column, row), 0.0, 1.0) * 65535)));
@@ -154,11 +154,12 @@ namespace garlic::core::smil
             auto                path  = snakePath(subtype, grid);
             std::vector<double> order(path.size());
             for (std::size_t i = 0; i < path.size(); ++i)
-                order[path[i].second * grid.columns + path[i].first] =
+                order[static_cast<std::size_t>(path[i].second * grid.columns + path[i].first)] =
                     static_cast<double>(reverse ? path.size() - 1 - i : i) / static_cast<double>(path.size());
             map.width  = grid.columns * scale;
             map.height = grid.rows * scale;
-            fill([&](int column, int row) { return order[row / scale * grid.columns + column / scale]; });
+            fill([&](int column, int row)
+                 { return order[static_cast<std::size_t>(row / scale * grid.columns + column / scale)]; });
             return map;
         }
 

@@ -303,7 +303,7 @@ TEST_CASE("saving: the directory of the ini is created, the same value is not wr
 
 TEST_CASE("saving fails: the old ini stays, no temporary file is left, lastError tells why")
 {
-    for (int step = 0; step < 3; ++step)
+    for (std::size_t step = 0; step < 3; ++step)
     {
         CAPTURE(step);
         FailingFixture f;

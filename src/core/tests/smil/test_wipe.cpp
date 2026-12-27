@@ -33,7 +33,7 @@ namespace
     {
         int column = std::min(static_cast<int>(x * map.width), map.width - 1);
         int row    = std::min(static_cast<int>(y * map.height), map.height - 1);
-        return map.time.at(static_cast<std::size_t>(row) * map.width + column) / 65535.0;
+        return map.time.at(static_cast<std::size_t>(row * map.width + column)) / 65535.0;
     }
     constexpr double wide = 16.0 / 9;
 }
@@ -128,14 +128,14 @@ TEST_CASE("snakeWipe: square after square, each one next to the one before")
             std::set<std::uint16_t>           times(map.time.begin(), map.time.end());
             std::map<std::uint16_t, std::pair<int, int>> place; // the first point of each square
             for (int i = static_cast<int>(map.time.size()) - 1; i >= 0; --i)
-                place[map.time[i]] = {i % map.width, i / map.width};
+                place[map.time[static_cast<std::size_t>(i)]] = {i % map.width, i / map.width};
             int  square = std::min(map.width, map.height) / 8;
             bool joined = true;
             for (auto it = place.begin(), next = std::next(it); next != place.end(); ++it, ++next)
                 joined &= std::abs(it->second.first - next->second.first) <= square &&
                           std::abs(it->second.second - next->second.second) <= square;
             CHECK(joined);
-            CHECK(times.size() == static_cast<std::size_t>(map.width / square) * (map.height / square));
+            CHECK(times.size() == static_cast<std::size_t>((map.width / square) * (map.height / square)));
         }
     auto down = wipeMap("snakeWipe topLeftVertical", wide), across = wipeMap("snakeWipe topLeftHorizontal", wide);
     CHECK(at(down, 0, 1) < at(down, 1, 0));

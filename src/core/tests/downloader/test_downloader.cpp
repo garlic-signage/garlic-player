@@ -1058,7 +1058,7 @@ TEST_CASE("the GET is refused: failed with the error of the transport")
 
 TEST_CASE("the .part file cannot be opened, written or closed: failed, the cached copy stays")
 {
-    for (int step = 0; step < 3; ++step)
+    for (std::size_t step = 0; step < 3; ++step)
     {
         CAPTURE(step);
         Fixture f;
