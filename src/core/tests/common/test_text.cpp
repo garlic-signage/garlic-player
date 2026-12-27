@@ -40,6 +40,13 @@ TEST_CASE("fromChars reads a double like std::from_chars, also where the library
     CHECK(read("1.5") == std::pair<double, std::ptrdiff_t>{1.5, 3});
     CHECK(read("960px") == std::pair<double, std::ptrdiff_t>{960, 3});
     CHECK(read("-2.25e1") == std::pair<double, std::ptrdiff_t>{-22.5, 7});
+    CHECK(read("25%") == std::pair<double, std::ptrdiff_t>{25, 2});
+    CHECK(read("2em") == std::pair<double, std::ptrdiff_t>{2, 1}); // no exponent without digits
+    CHECK(read("5.") == std::pair<double, std::ptrdiff_t>{5, 2});
+    CHECK(read(".5") == std::pair<double, std::ptrdiff_t>{0.5, 2});
+    CHECK(read("-").second == -1);
+    CHECK(read(".").second == -1);
+    CHECK(read("+1").second == -1);
     CHECK(read("abc").second == -1);
     CHECK(read("").second == -1);
     CHECK(read(" 1").second == -1);

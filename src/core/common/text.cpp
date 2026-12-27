@@ -55,18 +55,43 @@ namespace garlic::core::common
 #if defined(__cpp_lib_to_chars) && __cpp_lib_to_chars >= 201611L
         return std::from_chars(first, last, value);
 #else
-        // from_chars reads no leading white space and no '+', the stream would
-        if (first == last || *first == '+' || *first == ' ' || *first == '\t' || *first == '\n' || *first == '\r')
+        // Only the number goes into the stream: libc++ also collects letters of hex numbers, so "960px" would fail at
+        // the "p". Like from_chars no leading white space and no '+'.
+        const char *end    = first;
+        auto        digits = [&end, last]
+        {
+            const char *begin = end;
+            while (end != last && *end >= '0' && *end <= '9')
+                ++end;
+            return end != begin;
+        };
+        if (end != last && *end == '-')
+            ++end;
+        bool number = digits();
+        if (end != last && *end == '.')
+        {
+            ++end;
+            number = digits() || number;
+        }
+        if (!number)
             return {first, std::errc::invalid_argument};
-        std::istringstream in(std::string(first, last));
+        if (end != last && (*end == 'e' || *end == 'E'))
+        {
+            const char *mantissa_end = end++;
+            if (end != last && (*end == '-' || *end == '+'))
+                ++end;
+            if (!digits())
+                end = mantissa_end; // "2em": the e belongs to the unit
+        }
+
+        std::istringstream in(std::string(first, end));
         in.imbue(std::locale::classic());
         double read = 0;
         in >> read;
         if (in.fail())
             return {first, std::errc::invalid_argument};
-        auto consumed = in.eof() ? static_cast<std::ptrdiff_t>(last - first) : static_cast<std::ptrdiff_t>(in.tellg());
-        value         = read;
-        return {first + consumed, std::errc()};
+        value = read;
+        return {end, std::errc()};
 #endif
     }
 }
