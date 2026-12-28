@@ -23,7 +23,7 @@ android {
         // the package of the earlier players, so an installed player keeps its settings and uuid
         applicationId 'com.sagiadinos.garlic.player'
         minSdk 25        // Android 7.1.1
-        targetSdk 29     // the shared storage with WRITE_EXTERNAL_STORAGE also on Android 11+, like the earlier players
+        targetSdk 29     // like the earlier players
         versionCode 20000000 + build
         versionName playerVersion
     }

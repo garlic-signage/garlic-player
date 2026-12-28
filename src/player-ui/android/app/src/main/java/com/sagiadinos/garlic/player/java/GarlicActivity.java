@@ -138,10 +138,11 @@ public class GarlicActivity extends Activity implements Media.Reports
         register(index_receiver, SmilIndexReceiver.ACTION);
         watchdog.start();
 
+        // cache and logs need no permission, but garlic-launcher starts the player only with it
         if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED)
             requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE}, STORAGE_REQUEST);
         else
-            startCore(true);
+            startCore();
     }
 
     @Override
@@ -149,7 +150,7 @@ public class GarlicActivity extends Activity implements Media.Reports
     {
         super.onRequestPermissionsResult(request, permissions, results);
         if (request == STORAGE_REQUEST)
-            startCore(results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED);
+            startCore(); // also without the permission
     }
 
     @Override
@@ -189,15 +190,14 @@ public class GarlicActivity extends Activity implements Media.Reports
     // ------------------------------------------------------------------ core
 
     /**
-     * Without permission for the shared storage cache and logs stay inside the app (the launcher cannot update).
      * With a launcher its device information first, in a thread: Philips answers over the SICP socket, which may not be
      * connected yet; asked again for up to 5 s like the legacy player.
      */
-    private void startCore(boolean storage)
+    private void startCore()
     {
         if (launcher == null)
         {
-            createCore(storage);
+            createCore();
             return;
         }
         LauncherInterface asked = launcher;
@@ -215,17 +215,15 @@ public class GarlicActivity extends Activity implements Media.Reports
             operating_hours      = asked.fetchOperatingHours();
             temperature_fallback = asked.fetchTemperatureCpuFallback();
             throttling_fallback  = asked.fetchThrottlingFallback();
-            ui.post(() -> createCore(storage));
+            ui.post(this::createCore);
         }, "launcher").start();
     }
 
-    private void createCore(boolean storage)
+    private void createCore()
     {
         if (core != null || isFinishing())
             return;
-        if (!storage)
-            Log.w(TAG, "no permission for the shared storage: cache and logs inside the app");
-        Paths  paths = new Paths(this, storage);
+        Paths  paths = new Paths(this);
         String uuid = "", launcher_agent = "";
         NativeCore.Supervisor supervisor = null;
         if (launcher != null)

@@ -53,9 +53,9 @@ What the native build needs on Android, also for a CI:
 
 - **ini**: `files/.config/SmilControl/garlic-player.ini` of the app, where QSettings of the Qt players wrote it (seen
   on a device with an earlier player): an update keeps the uuid and the player stays the same device in the CMS.
-- **cache and logs**: `/sdcard/garlic-player/{cache,logs}` with the permission for the shared storage (launcher 1.x
-  installs updates from there), otherwise inside the app. `requestLegacyExternalStorage` and targetSdk 29 keep that on
-  Android 11+, like the legacy player.
+- **cache and logs**: `/sdcard/Android/data/com.sagiadinos.garlic.player/files/garlic-player/{cache,logs}`, the data
+  directory of the app and the place of player 1.0; no permission needed. Inside the app while that storage is not
+  available.
 - **CA certificates**: Android has no OpenSSL store; the certificates of the system (`/apex/com.android.conscrypt/cacerts`
   or `/system/etc/security/cacerts`) are joined into `files/ca-bundle.pem` for libcurl.
 

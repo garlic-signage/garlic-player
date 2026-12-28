@@ -18,7 +18,6 @@
 package com.sagiadinos.garlic.player.java;
 
 import android.content.Context;
-import android.os.Environment;
 import android.util.Log;
 
 import java.io.File;
@@ -33,24 +32,24 @@ import java.util.Arrays;
  * with the uuid, the cache and the logs:
  * - ini: QSettings (IniFormat, UserScope) of Qt on Android, files/.config/SmilControl/garlic-player.ini of the app
  *   (found so on a device with an earlier player)
- * - cache and logs: /sdcard/garlic-player with the permission for the shared storage (launcher 1.x installs updates
- *   from there), otherwise inside the app
+ * - cache and logs: garlic-player in the data directory of the app on the shared storage,
+ *   /sdcard/Android/data/com.sagiadinos.garlic.player/files/garlic-player, no permission needed; inside the app while
+ *   that storage is not available
  */
 final class Paths
 {
     final String ini;
     final String cache;
     final String logs;
-    final boolean shared;
 
-    Paths(Context context, boolean storage_permitted)
+    Paths(Context context)
     {
-        File files = context.getFilesDir();
-        ini        = new File(files, ".config/SmilControl/garlic-player.ini").getAbsolutePath();
-        File root  = storage_permitted ? new File(Environment.getExternalStorageDirectory(), "garlic-player") : files;
-        cache      = new File(root, "cache").getAbsolutePath();
-        logs       = new File(root, "logs").getAbsolutePath();
-        shared     = storage_permitted;
+        File files    = context.getFilesDir();
+        ini           = new File(files, ".config/SmilControl/garlic-player.ini").getAbsolutePath();
+        File external = context.getExternalFilesDir(null); // null: storage not available
+        File root     = external != null ? new File(external, "garlic-player") : files;
+        cache         = new File(root, "cache").getAbsolutePath();
+        logs          = new File(root, "logs").getAbsolutePath();
         //noinspection ResultOfMethodCallIgnored
         new File(ini).getParentFile().mkdirs();
     }
