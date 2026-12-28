@@ -23,8 +23,11 @@ import android.content.Intent;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Environment;
 import android.util.Log;
 
+import java.io.File;
+import java.io.IOException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -53,6 +56,7 @@ public class GarlicLauncher implements LauncherInterface
     private static final String RECEIVER      = PACKAGE_NAME + ".receiver.";
 
     private final Context context;
+    private final UpdateApk update_apk;
     private final ExecutorService provider_calls = Executors.newSingleThreadExecutor(); // in order, not in the UI thread
     private String content_url      = ""; // of the launcher, then the last one sent
     private String player_name      = ""; // the same; launcher 1.x has none
@@ -68,7 +72,9 @@ public class GarlicLauncher implements LauncherInterface
 
     public GarlicLauncher(Context c)
     {
-        context = c;
+        context    = c;
+        update_apk = new UpdateApk(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS));
+        provider_calls.execute(update_apk::cleanUp); // the copy of the last update
     }
 
     @Override
@@ -252,12 +258,24 @@ public class GarlicLauncher implements LauncherInterface
         sendCommand(intent);
     }
 
+    /// The launcher gets a copy in /sdcard/Download, see UpdateApk; copied in the thread of the provider calls
     @Override
     public void installSoftware(String apk_path)
     {
-        Intent intent = new Intent(RECEIVER + "InstallAppReceiver");
-        intent.putExtra("apk_path", apk_path);
-        sendCommand(intent);
+        provider_calls.execute(() -> {
+            String path = apk_path;
+            try
+            {
+                path = update_apk.share(new File(apk_path)).getAbsolutePath();
+            }
+            catch (IOException e) // the launcher can still read the original up to Android 10
+            {
+                Log.w(TAG, "update not copied to the download folder: " + e.getMessage());
+            }
+            Intent intent = new Intent(RECEIVER + "InstallAppReceiver");
+            intent.putExtra("apk_path", path);
+            sendCommand(intent);
+        });
     }
 
     @Override

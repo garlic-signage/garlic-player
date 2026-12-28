@@ -5,6 +5,7 @@
   settings (uuid) only with the same package.
   Cache and logs lie in the data directory of the app and need no permission. garlic-launcher starts the player only
   with READ_EXTERNAL_STORAGE and WRITE_EXTERNAL_STORAGE.
+  requestLegacyExternalStorage: Android 10 needs it to copy an update for the launcher to /sdcard/Download.
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     android:installLocation="auto">

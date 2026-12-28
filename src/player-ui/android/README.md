@@ -21,6 +21,7 @@ reliable order among each other. Android 7.1.1 (API 25) or newer.
 | `app/…/java/FitFrame.java`   | fit and mediaAlign like `place()` of the sdl player                             |
 | `app/…/java/Dialogs.java`    | menu, settings dialog, debug dialog (with the running downloads)                 |
 | `app/…/java/Paths.java`      | ini, cache and logs at the places of the earlier players, the CA bundle for libcurl |
+| `app/…/java/UpdateApk.java`  | the copy of a downloaded APK in `/sdcard/Download` for the garlic-launcher       |
 | `app/…/java/BlankScreen.java` | adapi:blankScreen with the standby_mode, like `../supervisor/blank_screen.cpp` |
 | `app/…/java/Watchdog.java`   | notices a hanging UI thread (30 s), then debug.log and a restart of the device through the launcher |
 | `app/…/java/LauncherInterface.java`, `GarlicLauncher.java`, `PhilipsLauncher.java`, `SICPDef.java`, `SocketClient.java` | launcher 1.x and the Philips firmware, from the legacy player |
@@ -94,6 +95,9 @@ Like the legacy player, with its Java classes:
   with a launcher. After an update of player 1.x the ini already has the content URL of the launcher (the legacy
   player wrote it there at every start). Philips has no name; its content URL is only a default.
 - **Supervisor of the core**: restarts and installations (`NativeCore.Supervisor`) go to the launcher.
+- **Update** with the garlic-launcher: since Android 11 it cannot read the data directory of the player. So the player
+  copies the downloaded APK to `/sdcard/Download/garlic-update-<time>.apk` (`UpdateApk`), gives the launcher this path
+  and deletes the copy at its next start.
 - **Broadcasts** of the launcher (`ConfigReceiver`: `config_path`, `SmilIndexReceiver`: `smil_index_path`): applied,
   also without a found launcher, like the legacy player.
 - **Ending on purpose** (menu, Ctrl+Q): `PlayerClosedReceiver` of the garlic-launcher, which then does
