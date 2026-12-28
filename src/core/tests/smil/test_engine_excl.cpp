@@ -225,3 +225,33 @@ TEST_CASE("excl test files as described in their comments")
     CHECK(run("excl/lower/2_never.smil") == "img begin,imgA0002,imgA0005,imgB0002,imgB010,imgC0001,imgC0002,imgC0006,"
                                            "imgC0007,imgC0008,imgC0009,imgC0010,img_end");
 }
+
+TEST_CASE("a paused element that is triggered again and deferred ends once and starts anew when it is its turn")
+{
+    auto runner = EngineRunner::body(R"x(<excl>
+        <priorityClass higher="pause" lower="defer"><video xml:id="h" src="h" begin="3s" dur="10s"/></priorityClass>
+        <priorityClass higher="pause" lower="defer"><video xml:id="l" src="l" begin="notify(x)" dur="5s"/></priorityClass>
+        </excl>)x");
+    runner.run(1s);
+    for (auto until : {5s, 6s, 7s, 20s}) // starts, is paused at 3 s, triggered again at 5, 6 and 7 s
+    {
+        runner.engine->notify("x");
+        runner.runFor(until);
+    }
+    CHECK(runner.runFor(20s) == "1s start l | 3s pause l | 3s start h | 5s stop l | 13s stop h | 13s start l | 18s stop l");
+    CHECK(runner.media.in_use["l"] == 0);
+}
+
+TEST_CASE("a paused element that is triggered again and ignored (never) ends once and can be triggered later")
+{
+    auto runner = EngineRunner::body(R"x(<excl>
+        <priorityClass higher="pause" lower="never"><video xml:id="h" src="h" begin="3s" dur="5s"/></priorityClass>
+        <priorityClass higher="pause" lower="defer"><video xml:id="l" src="l" begin="0s;notify(x)" dur="9s"/></priorityClass>
+        </excl>)x");
+    runner.run(5s);
+    runner.engine->notify("x");
+    runner.runFor(9s);
+    CHECK(runner.media.in_use["l"] == 0);
+    runner.engine->notify("x");
+    CHECK(runner.runFor(10s) == "0s start l | 3s pause l | 3s start h | 5s stop l | 8s stop h | 9s start l");
+}

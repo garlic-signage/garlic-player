@@ -619,6 +619,7 @@ namespace garlic::core::smil
             if (timing.restart != Restart::Always)
                 return;
             stopNode(node); // the current interval ends, a new one begins
+            n.state = State::Waiting; // an excl may defer or ignore the new one: it must not end a second time
         }
         else if (n.started_once && timing.restart == Restart::Never)
             return;
