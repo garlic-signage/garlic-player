@@ -57,7 +57,7 @@ The core restarts no device and installs nothing; the supervisor (launcher, daem
 
 ## Settings (configuration.xml)
 
-Every `<prop name value>` with a value, the same ini keys as garlic-lib:
+Every `<prop name value>` with a value, the same ini keys as garlic-lib (`video.maxVideos` is new):
 
 | prop                                                                 | ini key                  |
 |----------------------------------------------------------------------|--------------------------|
@@ -71,6 +71,7 @@ Every `<prop name value>` with a value, the same ini keys as garlic-lib:
 | `task.scheduledReboot.days`, `schedule.reboot.days`                  | `schedule/reboot_days`   |
 | `task.scheduledReboot.time`, `schedule.reboot.time`                  | `schedule/reboot_time`   |
 | `standby_mode`                                                       | `standby_mode`           |
+| `video.maxVideos`                                                    | `video/max_videos`       |
 
 ### Who applies them
 
@@ -82,6 +83,7 @@ and garlic-daemon:
 | `player_name`, `index_uri`                | the core                                                                 |
 | `schedule/reboot_days`, `schedule/reboot_time` | the core plans the restart and calls `reboot("DailyReboot")` of the supervisor |
 | `standby_mode`                            | the frontend at `<ref src="adapi:blankScreen">`: `partially` switches the screen off, `deep` starts the deep standby until the next end time, both through the launcher, `no_standby` switches nothing off. garlic-lib: `PlayerRefCommand::play()`. On Android the player does it with launcher 1.x or Philips (deep: `remainingTime()` of the instance). Every frontend (sdl, Android, js) covers the whole screen black while the element runs, with every mode and without supervisor; switching off only through a supervisor |
+| `video/max_videos`                        | the core: how many videos may play at the same time ([smil](smil.md#limit-of-videos-max_videos)) |
 | `audio/volume`                            | the supervisor: the core announces it as `DeviceSettings` (0…100), the frontend sends `setVolume` if the supervisor offers it. The player itself plays every medium with its SMIL `soundLevel` (medium before region) |
 | `display/brightness`                      | the supervisor, like `audio/volume` (`setBrightness`). garlic-launcher: as a configuration.xml with only `display.brightness` over `call("apply_config")` of its SettingsProvider, which sets it as device owner (older launchers without `apply_config`: only logged). The Android player sets the volume itself (media volume of the system) and the brightness on Philips as Smart Power of SICP ([android](../../player-ui/android/README.md#launcher)) |
 | `display/rotation`                        | nobody, never implemented                                                |

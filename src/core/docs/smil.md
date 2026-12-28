@@ -496,7 +496,7 @@ manager parses it first and swaps document and engine only if it is valid; a bro
 | Engine → player | Meaning                                                                      |
 |-----------------|------------------------------------------------------------------------------|
 | `StartMedia`    | show instance `id`: `media` (kind, fit, soundLevel …), `source`, `regions`   |
-| `FreezeMedia`   | [fill](#fill): instance `id` has ended; keep its last picture as a still image until its `StopMedia` and free the rest (decoder, web page, file) |
+| `FreezeMedia`   | [fill](#fill): instance `id` has ended; keep its last picture as a still image until its `StopMedia` and free the rest (decoder, web page, file). Also for a video that has not ended but was interrupted, see [max_videos](#limit-of-videos-max_videos) |
 | `FadeOutMedia`  | [transOut](#transitions) `fadeToColor`: instance `id` ends in `trans_out`; fade it into the color while it plays |
 | `StopMedia`     | remove instance `id`                                                         |
 | `RepeatMedia`   | `repeatCount`: play instance `id` again from the beginning (video, audio); an image just stays |
@@ -675,6 +675,36 @@ another plays, the priorityClass of the **playing** one decides: `peers` if the 
 - A priorityClass has no timing; it ends when all its elements have ended. The `excl` ends like a `par` when all
   classes are through (the queue is empty then); `endsync` reacts to the elements, `dur`, `end` and `repeatCount`
   work like for a `par`.
+
+### Limit of videos (max_videos)
+
+Many devices have only one or a few video decoders. `EngineConfig::max_videos` says how many videos may play at the same
+time, 0 = no limit. The value comes from `video/max_videos` of the ini ([configuration](configuration.md)), else from
+the frontend: Android 1, sdl 4, js no limit.
+
+When a video starts and there are too many, `makeRoom()` interrupts the one that plays the longest, before the new one
+starts. Example with a limit of 1, `b` starts in another region while `a` plays:
+
+```
+start a | freeze a | start b | stop b | stop a | start (what follows a)
+```
+
+- The interrupted video gets `FreezeMedia`: the player keeps its last picture and frees the decoder, as for `fill`. For
+  the engine the element goes on, so its `dur`, `end` and triggers count as before.
+- It ends with its `dur` or `end`; without `dur` at the latest when the video that interrupted it has ended. It is not
+  resumed, its region goes on with the next element.
+- `repeatCount`: the next pass starts the video anew (new instance), because its decoder is gone. That may interrupt
+  another video.
+- `excl`: a paused video holds its decoder and counts too. If it was interrupted, it gets no `ResumeMedia`; without
+  `dur` it ends when it is its turn again and the other video has ended.
+- Two videos that start in the same `poll()`: the player gets only the later one. The region of the other one stays
+  empty, because there is no picture yet.
+- A video in several regions counts once per region, the players open it for each. If it alone needs more than the
+  limit, it plays anyway.
+- Only videos count, no audio and no videos in web pages.
+- The play log has the interrupted video until its interruption; one the player never got is not in it.
+- Two regions with videos in a loop take turns with a limit of 1, and the waiting one is mostly empty. With three of
+  them one may never get its turn.
 
 ### Triggers (garlic-lib: `ElementsContainer::distributeTriggers`, `BodyParser::fireTrigger`, `EnhancedTimer`)
 
