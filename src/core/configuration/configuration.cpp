@@ -231,6 +231,11 @@ namespace garlic::core::configuration
         return s;
     }
 
+    std::size_t Configuration::maxVideos(std::size_t fallback) const
+    {
+        return number(value("video/max_videos"), fallback);
+    }
+
     std::string_view Configuration::os()
     {
 #if defined(__ANDROID__)

@@ -359,8 +359,10 @@ TEST_CASE("settings: all props of garlic-lib, also under their other names")
         <prop name="time.tzCode" value="CET"/><prop name="time.autoUpdate.protocol" value="NTP"/>
         <prop name="time.autoUpdate.server" value="pool.ntp.org"/><prop name="task.scheduledReboot.days" value="Su"/>
         <prop name="task.scheduledReboot.time" value="03:00"/><prop name="standby_mode" value="partly"/>
+        <prop name="video.maxVideos" value="2"/>
         <prop name="unknown" value="x"/></configuration>)");
     REQUIRE(f.tasks.applyConfigurationFile("a.xml"));
+    CHECK(f.config.maxVideos(1) == 2);
     CHECK(f.config.value("display/brightness") == "70");
     CHECK(f.config.value("display/rotation") == "90");
     CHECK(f.config.value("audio/volume") == "30");

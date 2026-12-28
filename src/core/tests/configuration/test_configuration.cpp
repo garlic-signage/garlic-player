@@ -264,6 +264,20 @@ TEST_CASE("httpd settings from the ini, defaults for missing or invalid keys")
     CHECK(f.ini().find("maxMultiPartSize=abc") != std::string::npos);
 }
 
+TEST_CASE("maxVideos: the default of the frontend for a missing or invalid value")
+{
+    Fixture f;
+    REQUIRE(f.config.load().has_value());
+    CHECK(f.config.maxVideos(4) == 4);
+    f.config.setValue("video/max_videos", "0"); // no limit
+    CHECK(f.config.maxVideos(4) == 0);
+    for (const char *invalid : {"-1", "abc", "2x"})
+    {
+        f.config.setValue("video/max_videos", invalid);
+        CHECK(f.config.maxVideos(4) == 4);
+    }
+}
+
 TEST_CASE("httpd can be switched off in the ini")
 {
     Fixture f;

@@ -124,7 +124,7 @@ namespace garlic::core::smil
                     settle(event.node);
                     break;
                 case EventType::FadeOut:
-                    if (!mayRepeat(event.node)) // only at the end of the last pass
+                    if (!mayRepeat(event.node) && !n.interrupted) // only at the end of the last pass
                         pending.emplace_back(FadeOutMedia{n.instance});
                     break;
             }
@@ -155,7 +155,7 @@ namespace garlic::core::smil
     void Engine::mediaTimeLeft(InstanceId id, milliseconds left)
     {
         auto node = findInstance(id);
-        if (!node || hasDur(nodes[*node].media->timing) || left <= milliseconds(0))
+        if (!node || nodes[*node].interrupted || hasDur(nodes[*node].media->timing) || left <= milliseconds(0))
             return;
         nodes[*node].length = left;
         for (std::size_t n = *node; n != 0; n = nodes[n].parent)
@@ -166,7 +166,7 @@ namespace garlic::core::smil
 
     void Engine::mediaFailed(InstanceId id, MediaError error, std::string_view reason)
     {
-        if (auto node = findInstance(id))
+        if (auto node = findInstance(id); node && !nodes[*node].interrupted)
         {
             const Media *media = nodes[*node].media;
             std::string_view name = error == MediaError::NotAvailable ? "MEDIA_NOT_AVAILABLE"
@@ -1248,7 +1248,8 @@ namespace garlic::core::smil
         frozen.emplace_back(node, std::move(events));
 
         for (std::size_t member : members)
-            if (nodes[member].media && nodes[member].state == State::Active && !nodes[member].skipping)
+            if (nodes[member].media && nodes[member].state == State::Active && !nodes[member].skipping &&
+                !nodes[member].interrupted)
                 pending.emplace_back(PauseMedia{nodes[member].instance});
         nodes[node].paused = true;
     }
@@ -1272,14 +1273,20 @@ namespace garlic::core::smil
         std::vector<std::size_t> members;
         subtree(node, members);
         for (std::size_t member : members)
-            if (nodes[member].media && nodes[member].state == State::Active && !nodes[member].skipping)
+            if (nodes[member].media && nodes[member].state == State::Active && !nodes[member].skipping &&
+                !nodes[member].interrupted)
                 pending.emplace_back(ResumeMedia{nodes[member].instance});
         nodes[node].paused = false;
 
         elementBegun(node);
         for (std::size_t member : members)
             if (nodes[member].media && nodes[member].state == State::Active && !nodes[member].skipping)
-                regionTaken(member);
+            {
+                if (nodes[member].interrupted)
+                    endInterrupted(member); // its video has gone meanwhile
+                else
+                    regionTaken(member);
+            }
     }
 
     // ------------------------------------------------------------------ media
@@ -1339,6 +1346,7 @@ namespace garlic::core::smil
         m.started_at        = clock.now();
         m.remaining_repeats = media.timing.repeat_count;
         ++m.generation;
+        makeRoom(node);
         pending.emplace_back(StartMedia{m.instance, &media, std::move(source), regionsOf(media)});
         if (has_clock)
         {
@@ -1361,7 +1369,7 @@ namespace garlic::core::smil
     /// The player reports the end (or a failure): only counts if no dur decides, garlic-lib: finishIntrinsicDuration.
     void Engine::earlyEnd(std::size_t node)
     {
-        if (!hasDur(nodes[node].media->timing))
+        if (!hasDur(nodes[node].media->timing) && !nodes[node].interrupted)
             mediaSimpleEnd(node);
     }
 
@@ -1370,12 +1378,15 @@ namespace garlic::core::smil
     {
         Runtime      &m      = nodes[node];
         const Timing &timing = m.media->timing;
-        if (mayRepeat(node))
+        bool again = mayRepeat(node);
+        bool anew  = again && m.interrupted; // max_videos: its decoder is gone, so the next pass is a new instance
+        if (again && (!anew || startAgain(node)))
         {
             if (!timing.repeat_indefinite)
                 --m.remaining_repeats;
             m.failed = false;
-            pending.emplace_back(RepeatMedia{m.instance});
+            if (!anew)
+                pending.emplace_back(RepeatMedia{m.instance});
             if (timing.dur.type == Duration::Type::Clock && timing.dur.value.count() > 0)
             {
                 at(timeBase() + timing.dur.value, node, EventType::SimpleEnd);
@@ -1396,33 +1407,24 @@ namespace garlic::core::smil
     void Engine::endMedia(std::size_t node)
     {
         announceEnd(node);
-        Runtime &m      = nodes[node];
-        if (m.media->kind != MediaKind::Brush)
-            media_source.release(*m.media);
-        auto     unseen = std::ranges::find_if(pending,
-                                               [&](const Command &command)
-                                               {
-                                                   const auto *start = std::get_if<StartMedia>(&command);
-                                                   return start && start->id == m.instance;
-                                               });
-        if (unseen != pending.end())
+        Runtime &m = nodes[node];
+        m.decoding = false;
+        interrupterEnded(m.instance);
+        if (std::exchange(m.interrupted, false)) // released, frozen and in the play log since then
         {
-            pending.erase(unseen);
-            std::erase_if(pending,
-                          [&](const Command &command)
-                          {
-                              return std::visit([&](const auto &c) { return c.id == m.instance; }, command);
-                          });
+            if (m.unseen || keepPicture(node))
+                return;
+            if (m.media->trans_out > milliseconds(0) && !m.failed)
+                released.push_back(m.instance);
+            else
+                pending.emplace_back(StopMedia{m.instance});
             return;
         }
-        std::erase_if(pending,
-                      [&](const Command &command)
-                      {
-                          // paused or resumed in this poll() and stopped at once: only the stop counts
-                          const auto *resume = std::get_if<ResumeMedia>(&command);
-                          const auto *pause  = std::get_if<PauseMedia>(&command);
-                          return (resume && resume->id == m.instance) || (pause && pause->id == m.instance);
-                      });
+        if (m.media->kind != MediaKind::Brush)
+            media_source.release(*m.media);
+        if (dropUnseen(m.instance))
+            return;
+        dropPause(m.instance);
         if (keepPicture(node))
             pending.emplace_back(FreezeMedia{m.instance});
         else if (m.media->trans_out > milliseconds(0) && !m.failed && hasPicture(*m.media))
@@ -1434,5 +1436,124 @@ namespace garlic::core::smil
             pending.emplace_back(StopMedia{m.instance});
         if (!m.failed && !m.media->log_content_id.empty())
             logger.played(m.media->log_content_id, m.started_at);
+    }
+
+    /// The player has not got the start of this instance yet: nothing of it is handed over.
+    bool Engine::dropUnseen(InstanceId id)
+    {
+        bool unseen = std::ranges::any_of(pending,
+                                          [&](const Command &command)
+                                          {
+                                              const auto *start = std::get_if<StartMedia>(&command);
+                                              return start && start->id == id;
+                                          });
+        if (unseen)
+            std::erase_if(pending, [&](const Command &command)
+                          { return std::visit([&](const auto &c) { return c.id == id; }, command); });
+        return unseen;
+    }
+
+    /// Paused or resumed in this poll() and stopped at once: only the stop counts.
+    void Engine::dropPause(InstanceId id)
+    {
+        std::erase_if(pending,
+                      [&](const Command &command)
+                      {
+                          const auto *resume = std::get_if<ResumeMedia>(&command);
+                          const auto *pause  = std::get_if<PauseMedia>(&command);
+                          return (resume && resume->id == id) || (pause && pause->id == id);
+                      });
+    }
+
+    // ------------------------------------------------------------------ max_videos
+
+    /**
+     * A video starts: the ones that play the longest give up their decoder until it fits into max_videos. A video in
+     * several regions counts once per region, the players open it for each. Paused videos (excl) count as well.
+     */
+    void Engine::makeRoom(std::size_t node)
+    {
+        if (config.max_videos == 0 || nodes[node].media->kind != MediaKind::Video)
+            return;
+        while (true)
+        {
+            std::size_t                videos = regionsOf(*nodes[node].media).size();
+            std::optional<std::size_t> oldest;
+            for (std::size_t i = 0; i < nodes.size(); ++i)
+            {
+                if (!nodes[i].decoding)
+                    continue;
+                videos += regionsOf(*nodes[i].media).size();
+                if (!oldest || nodes[i].instance < nodes[*oldest].instance)
+                    oldest = i;
+            }
+            if (!oldest || videos <= config.max_videos)
+                break;
+            interrupt(*oldest, nodes[node].instance);
+        }
+        nodes[node].decoding = true;
+    }
+
+    /// The video becomes a still image and has played until now; for the engine it goes on (dur, end, triggers).
+    void Engine::interrupt(std::size_t node, InstanceId by)
+    {
+        Runtime &m       = nodes[node];
+        m.decoding       = false;
+        m.interrupted    = true;
+        m.interrupted_by = by;
+        media_source.release(*m.media);
+        m.unseen = dropUnseen(m.instance);
+        if (m.unseen)
+            return;
+        dropPause(m.instance);
+        pending.emplace_back(FreezeMedia{m.instance});
+        if (!m.failed && !m.media->log_content_id.empty())
+            logger.played(m.media->log_content_id, m.started_at);
+    }
+
+    void Engine::interrupterEnded(InstanceId id)
+    {
+        if (config.max_videos == 0)
+            return;
+        for (std::size_t i = 0; i < nodes.size(); ++i)
+            if (nodes[i].interrupted && nodes[i].interrupted_by == id)
+            {
+                nodes[i].interrupted_by = 0;
+                endInterrupted(i);
+            }
+    }
+
+    /// Without dur nothing else would end it: the player reports no end any more. A paused one ends at its resume.
+    void Engine::endInterrupted(std::size_t node)
+    {
+        if (nodes[node].interrupted_by != 0 || hasDur(nodes[node].media->timing))
+            return;
+        for (std::size_t n = node; n != 0; n = nodes[n].parent)
+            if (nodes[n].paused)
+                return;
+        at(timeBase(), node, EventType::SimpleEnd);
+    }
+
+    /// repeatCount of an interrupted video: the next pass starts it anew. False if its file is gone.
+    bool Engine::startAgain(std::size_t node)
+    {
+        Runtime    &m      = nodes[node];
+        auto        source = media_source.resolve(*m.media);
+        if (!source)
+            return false;
+        InstanceId old = m.instance;
+        m.instance     = ++next_instance;
+        m.interrupted  = false;
+        m.length       = milliseconds(0);
+        m.started_at   = clock.now();
+        ++m.generation;
+        for (Runtime &other : nodes) // the ones it interrupted go on waiting for it
+            if (other.interrupted && other.interrupted_by == old)
+                other.interrupted_by = m.instance;
+        if (!m.unseen)
+            released.push_back(old); // after the start: the still image stays until the video has its first picture
+        makeRoom(node);
+        pending.emplace_back(StartMedia{m.instance, m.media, std::move(*source), regionsOf(*m.media)});
+        return true;
     }
 }

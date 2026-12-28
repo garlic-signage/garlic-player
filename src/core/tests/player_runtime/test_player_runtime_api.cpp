@@ -152,6 +152,8 @@ namespace
             }
             else if (std::holds_alternative<smil::StopMedia>(event))
                 log.push_back("stop");
+            else if (std::holds_alternative<smil::FreezeMedia>(event))
+                log.push_back("freeze");
             else if (const auto *next = std::get_if<NewLayout>(&event))
             {
                 layout = *next;
@@ -1001,6 +1003,28 @@ TEST_CASE("random_seed goes to the engine: another seed, another order")
     };
     CHECK(order(1) == order(1));
     CHECK(order(1) != order(2));
+}
+
+TEST_CASE("max_videos goes to the engine: the default of the frontend, the ini wins")
+{
+    auto seen = [](const std::string &ini)
+    {
+        Fixture f("[httpd]\nenabled=false\n" + ini);
+        auto    config    = f.base();
+        config.max_videos = 1;
+        f.runtime         = std::make_unique<PlayerRuntimeApi>(f.fs, f.clock, f.transport, config);
+        f.serve("http://hub/index.smil",
+                indexText(R"x(<par><video xml:id="a" src="a.mp4" begin="2s"/><video xml:id="b" src="b.mp4" begin="5s"/></par>)x", 3600),
+                "application/smil+xml");
+        f.serve("http://hub/a.mp4", "a", "video/mp4");
+        f.serve("http://hub/b.mp4", "b", "video/mp4");
+        REQUIRE(f.runtime->start().has_value());
+        f.run(20s);
+        REQUIRE(f.seen().contains("start b"));
+        return f.seen();
+    };
+    CHECK(seen("").contains("freeze"));
+    CHECK_FALSE(seen("[video]\nmax_videos=2\n").contains("freeze"));
 }
 
 // ------------------------------------------------------------------ tasks

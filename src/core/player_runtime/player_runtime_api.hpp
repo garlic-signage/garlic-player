@@ -160,6 +160,7 @@ namespace garlic::core
 
         std::uint32_t random_seed        = 0; // for <seq> with pickNumber; pass a random value
         std::size_t   parallel_downloads = 2;
+        std::size_t   max_videos         = 0; // videos at the same time where the ini has no video/max_videos; 0: any
         bool          preview            = false; // preview in garlic-hub: only index and media are loaded, nothing
                                                   // is sent (no reports) and no tasks are fetched
     };

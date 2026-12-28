@@ -820,7 +820,7 @@ TEST_CASE("task/exportConfiguration: every setting of a configuration.xml under 
     f.config.setStandbyMode("deep");
     auto list = body(f.call("GET", "/v2/task/exportConfiguration", f.auth()))["userPref"];
     REQUIRE(list.is_array());
-    CHECK(list.size() == 12);
+    CHECK(list.size() == 13);
     auto has = [&list](const std::string &name, const std::string &value)
     { return std::ranges::find(list, json{{"name", name}, {"value", value}}) != list.end(); };
     CHECK(has("hardware.audioOut.0.masterSoundLevel", "80"));

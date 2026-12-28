@@ -58,6 +58,8 @@ namespace garlic::core::smil
      * transIn, transOut (Media::trans_in, trans_out): the player fades the still image out over the newer medium, with
      * the trans_in of that one, else its own trans_out; if nothing follows, to the background with its trans_out. A
      * medium with trans_out is therefore always frozen, without fill its StopMedia comes in the same poll().
+     *
+     * EngineConfig::max_videos: also a video that has not ended but gives its decoder to a newer one.
      */
     struct FreezeMedia
     {
@@ -130,6 +132,11 @@ namespace garlic::core::smil
         /// event was planned for, not from when poll() handled it, so the small delay of every poll() does not add up.
         /// If poll() comes later than this (standby, a hang), they count from now instead: nothing is caught up.
         std::chrono::milliseconds catch_up_limit{500};
+
+        /// Videos that may play at the same time, for devices with few video decoders; 0 = no limit. One more video
+        /// interrupts the one that plays the longest: it becomes a still image (FreezeMedia) for the rest of its dur,
+        /// without dur until the video that interrupted it has ended.
+        std::size_t max_videos = 0;
     };
 
     /// Why a medium could not be played, as only the frontend knows it; the events of IAdea (source MediaPlayer). The
@@ -240,6 +247,10 @@ namespace garlic::core::smil
                 bool                                  skipping = false; // skipped, ends after skip_delay
                 bool                                  deferred = false; // excl: waits in the queue to start
                 bool                                  paused   = false; // excl: frozen in the queue
+                bool                                  decoding = false; // a video that counts for max_videos
+                bool                                  interrupted = false; // max_videos: only a still image is left
+                bool                                  unseen      = false; // interrupted before the player got its start
+                InstanceId                            interrupted_by = 0;  // 0: that one has ended
 
                 // excl
                 std::optional<std::size_t> playing;   // the one child that plays
@@ -427,6 +438,15 @@ namespace garlic::core::smil
             void planFadeOut(std::size_t node, std::chrono::milliseconds left);
             void endMedia(std::size_t node);
             void earlyEnd(std::size_t node);
+            bool dropUnseen(InstanceId id);
+            void dropPause(InstanceId id);
+
+            // max_videos
+            void makeRoom(std::size_t node);
+            void interrupt(std::size_t node, InstanceId by);
+            void interrupterEnded(InstanceId id);
+            void endInterrupted(std::size_t node);
+            bool startAgain(std::size_t node);
     };
 }
 

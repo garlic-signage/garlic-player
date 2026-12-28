@@ -372,6 +372,7 @@ extern "C"
         config.uuid        = text(env, uuid);
         config.launcher    = text(env, launcher);
         config.random_seed = static_cast<std::uint32_t>(seed);
+        config.max_videos  = 1; // many devices have only one video decoder
         downloader::CurlTransportConfig transport;
         transport.ca_bundle = text(env, ca_bundle);
         return reinterpret_cast<jlong>(

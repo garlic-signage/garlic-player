@@ -24,6 +24,7 @@
 #include "httpd/httpd_settings.hpp"
 
 #include <array>
+#include <cstddef>
 #include <expected>
 #include <string>
 #include <string_view>
@@ -47,7 +48,7 @@ namespace garlic::core::configuration
      * The props of garlic-lib (XMLConfiguration::parse) and their ini keys. Several props may give the same key; the
      * first one of a key is its name in an export (the one of IAdea where there is one).
      */
-    inline constexpr std::array<PropKey, 17> prop_keys = {{
+    inline constexpr std::array<PropKey, 18> prop_keys = {{
         {"info.playerName", "player_name"},
         {"content.serverUrl", "index_uri"},
         {"display.brightness", "display/brightness"},
@@ -65,6 +66,7 @@ namespace garlic::core::configuration
         {"task.scheduledReboot.time", "schedule/reboot_time"},
         {"schedule.reboot.time", "schedule/reboot_time"},
         {"standby_mode", "standby_mode"},
+        {"video.maxVideos", "video/max_videos"},
     }};
 
     using Props = std::vector<std::pair<std::string, std::string>>;
@@ -118,6 +120,9 @@ namespace garlic::core::configuration
             void        setRebootDays(std::string days) { setValue("schedule/reboot_days", std::move(days)); }
             std::string rebootTime() const { return value("schedule/reboot_time"); }
             void        setRebootTime(std::string time) { setValue("schedule/reboot_time", std::move(time)); }
+
+            /// Videos that may play at the same time, 0 = no limit; the default of the frontend where not set or no number
+            std::size_t maxVideos(std::size_t fallback) const;
 
             /// Props as of a configuration.xml into their ini keys (prop_keys), in their order; unknown ones are left out
             void applyProps(const Props &props);

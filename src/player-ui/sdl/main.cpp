@@ -143,6 +143,7 @@ namespace
         if (!configuration_file.empty())
             config.configuration_file = std::filesystem::absolute(configuration_file).string();
         config.random_seed = std::random_device{}();
+        config.max_videos  = 4;
         return config;
     }
 

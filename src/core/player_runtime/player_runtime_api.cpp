@@ -570,6 +570,7 @@ namespace garlic::core
         engine_config.player_id   = config.uuid();
         engine_config.player_name = config.playerName();
         engine_config.random_seed = settings.random_seed;
+        engine_config.max_videos  = config.maxVideos(settings.max_videos);
         engine = std::make_unique<smil::Engine>(*document, clock, *media, *logger, engine_config);
         engine->start();
     }
