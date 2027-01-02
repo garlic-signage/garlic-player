@@ -600,6 +600,7 @@ namespace garlic::core
     {
         if (std::holds_alternative<tasks::ApplyConfiguration>(action))
         {
+            queue->setUserAgent(config.userAgent()); // a new player name
             planReboot(); // the restart times may have changed
             announceDeviceSettings();
             index->start(); // the index URI may have changed

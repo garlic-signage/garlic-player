@@ -1052,6 +1052,28 @@ TEST_CASE("updateSettings from the hub: the new index URI is loaded and the rest
     CHECK(f.seen().contains("reboot DailyReboot"));
 }
 
+TEST_CASE("updateSettings from the hub: the user agent follows the new name")
+{
+    Fixture f;
+    f.serve("http://hub/index.smil", indexText("", 3600,
+                                          R"x(<metadata><subscription><type>TaskSchedule</type><action>http://hub/tasks.xml</action></subscription></metadata>)x"),
+            "application/smil+xml");
+    f.serve("http://hub/tasks.xml", R"x(<s><timedTaskList><updateSettings id="s1"><sourceURI>http://hub/config.xml</sourceURI>
+                                        </updateSettings></timedTaskList></s>)x",
+            "application/xml");
+    f.serve("http://hub/config.xml", R"x(<configuration><prop name="info.playerName" value="Lobby"/>
+                                         <prop name="content.serverUrl" value="http://hub/other.smil"/></configuration>)x",
+            "application/xml");
+    f.serve("http://hub/other.smil", indexText("", 3600), "application/smil+xml");
+    REQUIRE(f.runtime->start().has_value());
+    f.run(5s);
+
+    CHECK(f.runtime->configuration().playerName() == "Lobby");
+    auto other = std::ranges::find(f.transport.requests, std::string("http://hub/other.smil"), &downloader::HttpRequest::url);
+    REQUIRE(other != f.transport.requests.end());
+    CHECK(other->headers.find("User-Agent").value_or("").find("NAME:Lobby") != std::string::npos);
+}
+
 TEST_CASE("updateSettings from the hub with restart days the player does not know: the planned restart is dropped")
 {
     TimeZone tz("UTC"); // the FakeClock starts on Thursday, 2026-01-01 00:00
