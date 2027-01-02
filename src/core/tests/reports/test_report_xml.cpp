@@ -122,6 +122,8 @@ TEST_CASE("system report: as the Android players of IAdea, the own values as gar
     CHECK(report.contains(R"(<prop name="hardware.videoOut.0.rotation" value="auto"/><prop name="schedule.reboot.days" value="Sun|Mon"/>)"
                           R"(<prop name="schedule.reboot.time" value="04:00"/><prop name="hardware.audioOut.0.masterSoundLevel" value="0.8"/>)"));
     CHECK_FALSE(report.contains("display.brightness")); // not set
+    CHECK_FALSE(report.contains("standby_mode"));
+    CHECK_FALSE(report.contains("video.maxVideos"));
     CHECK(report.contains(R"(<prop name="time.timeZone" value="Europe/Berlin"/><prop name="content.serverUrl" value="http://hub/index.smil"/>)"
                           R"(<prop name="garlic.player.version" value="2.0.0"/>)"
                           R"(<prop name="garlic.uptime.player" value="3600"/></userPref></configuration></systemInfo>)"));

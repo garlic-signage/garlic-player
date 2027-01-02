@@ -95,6 +95,8 @@ namespace garlic::core::reports
         std::string rotation;
         std::string volume;     // "80" or "80%": masterSoundLevel 0.8
         std::string brightness;
+        std::string standby_mode;
+        std::string max_videos;
     };
 }
 

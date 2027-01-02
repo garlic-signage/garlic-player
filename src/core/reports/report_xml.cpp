@@ -145,6 +145,10 @@ namespace garlic::core::reports
                 text += prop("hardware.audioOut.0.masterSoundLevel", level);
             if (!player.brightness.empty())
                 text += prop("display.brightness", player.brightness);
+            if (!player.standby_mode.empty())
+                text += prop("standby_mode", player.standby_mode);
+            if (!player.max_videos.empty())
+                text += prop("video.maxVideos", player.max_videos);
             text += prop("time.timeZone", system.time_zone) + prop("content.serverUrl", player.index_uri) +
                     prop("garlic.player.version", player.version);
             for (const auto &[name, value] : system.own)

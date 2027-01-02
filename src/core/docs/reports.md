@@ -95,7 +95,8 @@ The text is written without line breaks; values are escaped.
     manufacturer Sagiadinos with the same `manufacturerURL`. `licenseModel` the operating system.
   - `userPref`: `info.playerName`, `info.playGroup`, `info.playGroupMaster`, `system.locale`,
     `hardware.videoOut.0.rotation` (`auto` if not set), `schedule.reboot.days` and `.time` if set,
-    `hardware.audioOut.0.masterSoundLevel` (0…1 of `audio/volume`) and `display.brightness` if set,
+    `hardware.audioOut.0.masterSoundLevel` (0…1 of `audio/volume`), `display.brightness`, `standby_mode` and
+    `video.maxVideos` if set,
     `time.timeZone`, `content.serverUrl`, `garlic.player.version`; then the own values: `garlic.uptime.player`
     and `garlic.uptime.system` (seconds), `garlic.memory.player` and `.max` (bytes), `garlic.threads` and `.max`,
     `garlic.cpu.player` (the load of the last resource log), `garlic.temperature.cpu`, `.ram`, `.ssd` (°C),

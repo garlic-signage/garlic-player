@@ -288,17 +288,19 @@ namespace garlic::core::reports
             case Kind::System:
             {
                 PlayerInfo player;
-                player.uuid        = config.uuid();
-                player.app_name    = "garlic-player";
-                player.os          = std::string(configuration::Configuration::os());
-                player.version     = std::string(common::version());
-                player.player_name = config.playerName();
-                player.index_uri   = config.indexUri();
-                player.reboot_days = config.rebootDays();
-                player.reboot_time = config.rebootTime();
-                player.rotation    = config.value("display/rotation");
-                player.volume      = config.value("audio/volume");
-                player.brightness  = config.value("display/brightness");
+                player.uuid         = config.uuid();
+                player.app_name     = "garlic-player";
+                player.os           = std::string(configuration::Configuration::os());
+                player.version      = std::string(common::version());
+                player.player_name  = config.playerName();
+                player.index_uri    = config.indexUri();
+                player.reboot_days  = config.rebootDays();
+                player.reboot_time  = config.rebootTime();
+                player.rotation     = config.value("display/rotation");
+                player.volume       = config.value("audio/volume");
+                player.brightness   = config.value("display/brightness");
+                player.standby_mode = config.standbyMode();
+                player.max_videos   = config.value("video/max_videos");
                 return systemReport(now, system_info ? system_info() : SystemInfo{}, player);
             }
         }

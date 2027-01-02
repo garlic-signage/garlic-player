@@ -340,6 +340,17 @@ TEST_CASE("only the system report carries the information of the system")
         CHECK(request.body.contains("<totalFreeSpace>4242</totalFreeSpace>") == (request.url == "http://hub/a.xml"));
 }
 
+TEST_CASE("the system report carries the standby mode and the limit of videos of the configuration")
+{
+    Fixture f;
+    f.config.applyProps({{"standby_mode", "partially"}, {"video.maxVideos", "2"}});
+    f.reporter.subscribe({subscription("SystemReport", "http://hub/system.xml")});
+    f.run();
+    REQUIRE(f.transport.requests.size() == 1);
+    CHECK(f.transport.requests[0].body.contains(
+        R"(<prop name="standby_mode" value="partially"/><prop name="video.maxVideos" value="2"/>)"));
+}
+
 TEST_CASE("the first system report comes first_system_report after the start, the others at once")
 {
     Fixture  f;
